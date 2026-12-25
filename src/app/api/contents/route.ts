@@ -166,7 +166,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const facultyId = body.faculty_id ?? null;
+    const facultyId =
+      body.faculty_id !== undefined &&
+      body.faculty_id !== null &&
+      String(body.faculty_id).trim() !== ''
+        ? body.faculty_id
+        : null;
     const sourceText = body.source_text?.trim() || null;
     const sourceUrl = body.source_url?.trim() || null;
     const ctaUrl = body.cta_url?.trim() || null;
