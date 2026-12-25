@@ -784,28 +784,21 @@ export function AiStudioClient() {
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
         {/* CỘT TRÁI */}
         <div className="space-y-4 xl:col-span-7">
-          {/* BƯỚC 1: Nguồn nội dung & Biên tập bằng AI */}
+          {/* THẺ 1: Nguồn nội dung & Biên tập bằng AI */}
           <section className="overflow-hidden rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] shadow-soft">
             <button
               type="button"
               onClick={() => setSourcePanelOpen((prev) => !prev)}
               className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-[#FFF8FA]"
             >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FCEAF0] text-xs font-bold text-[#B83B6E]">
-                  1
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-sm font-bold text-[#2D2328]">
-                    Nguồn nội dung &amp; Biên tập AI
-                  </h2>
-                  {!sourcePanelOpen && title ? (
-                    <p className="truncate text-xs text-[#7A636E]">{title}</p>
-                  ) : null}
-                </div>
+              <div className="min-w-0">
+                <h2 className="text-sm font-bold text-[#2D2328]">Nguồn bài &amp; Biên tập AI</h2>
+                {!sourcePanelOpen && title ? (
+                  <p className="truncate text-xs text-[#7A636E]">{title}</p>
+                ) : null}
               </div>
               <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#B83B6E]">
-                <span>{sourcePanelOpen ? 'Thu gọn' : 'Chỉnh nguồn / Gen lại'}</span>
+                <span>{sourcePanelOpen ? 'Thu gọn' : 'Mở nguồn / Gen lại'}</span>
                 {sourcePanelOpen ? (
                   <ChevronUp className="h-4 w-4" />
                 ) : (
@@ -995,15 +988,10 @@ export function AiStudioClient() {
             ) : null}
           </section>
 
-          {/* BƯỚC 2: Văn bản bài viết (Caption) + Brief Poster / Story / CTA */}
+          {/* THẺ 2: Nội dung bài viết (Caption) + Brief Poster / Story / CTA */}
           <section className="rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] p-4 shadow-soft">
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FCEAF0] text-xs font-bold text-[#B83B6E]">
-                  2
-                </span>
-                <h2 className="text-sm font-bold text-[#2D2328]">Nội dung bài viết (Caption)</h2>
-              </div>
+              <h2 className="text-sm font-bold text-[#2D2328]">Nội dung bài viết (Caption)</h2>
 
               <div className="flex items-center gap-2">
                 {liveCaption ? (
@@ -1135,161 +1123,6 @@ export function AiStudioClient() {
             ) : null}
           </section>
 
-          {/* BƯỚC 3: Ảnh Poster (Gọn gàng: Tải ảnh từ máy hoặc mở panel Tạo ảnh AI) */}
-          <section className="rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] p-4 shadow-soft">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FCEAF0] text-xs font-bold text-[#B83B6E]">
-                  3
-                </span>
-                <h2 className="text-sm font-bold text-[#2D2328]">Ảnh Poster (tuỳ chọn)</h2>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleLocalFileUpload}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-1.5 text-xs font-semibold text-[#2D2328] hover:bg-[#FCEAF0]"
-                >
-                  <Upload className="h-3.5 w-3.5 text-[#E87AA4]" />
-                  <span>Tải ảnh lên</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setAiImagePanelOpen((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                    aiImagePanelOpen
-                      ? 'border-[#E87AA4] bg-[#FCEAF0] text-[#B83B6E]'
-                      : 'border-[#F5DDE5] bg-[#FFF8FA] text-[#2D2328] hover:bg-[#FCEAF0]'
-                  }`}
-                >
-                  <Wand2 className="h-3.5 w-3.5 text-[#E87AA4]" />
-                  <span>Tạo bằng AI</span>
-                </button>
-
-                {generatedImage ? (
-                  <button
-                    type="button"
-                    onClick={handleDownloadImage}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#F5C6D7] bg-[#FCEAF0] px-2.5 py-1.5 text-xs font-semibold text-[#B83B6E]"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    <span>Tải PNG</span>
-                  </button>
-                ) : null}
-
-                {activeMediaUrl ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGeneratedImage(null);
-                      setUploadedPreviewUrl(null);
-                    }}
-                    title="Gỡ ảnh"
-                    className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-1.5 text-[#7A636E] hover:text-red-600"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                ) : null}
-              </div>
-            </div>
-
-            {/* Panel tạo ảnh AI gọn 2 dòng (dùng select thay vì ma trận nút pill) */}
-            {aiImagePanelOpen ? (
-              <div className="mt-3 space-y-2.5 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-3">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <select
-                    aria-label="Phong cách BDU"
-                    value={imagePreset}
-                    onChange={(e) =>
-                      updateDraft({ imagePreset: e.target.value as PosterPresetId })
-                    }
-                    className="rounded-lg border border-[#F5DDE5] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#2D2328]"
-                  >
-                    {BDU_POSTER_PRESETS.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {preset.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    aria-label="Tỉ lệ ảnh"
-                    value={imageAspectRatio}
-                    onChange={(e) =>
-                      updateDraft({ imageAspectRatio: e.target.value as AspectRatio })
-                    }
-                    className="rounded-lg border border-[#F5DDE5] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#2D2328]"
-                  >
-                    {ASPECT_RATIO_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    aria-label="Chế độ chữ trên ảnh"
-                    value={imageStyleMode}
-                    onChange={(e) =>
-                      updateDraft({ imageStyleMode: e.target.value as PosterStyleMode })
-                    }
-                    className="rounded-lg border border-[#F5DDE5] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#2D2328]"
-                  >
-                    <option value="clean">Nền sạch (ghép Canva)</option>
-                    <option value="poster">Bố cục Poster</option>
-                  </select>
-                </div>
-
-                <p className="text-[11px] text-[#7A636E]">
-                  {activePreset.paletteSummary} · Tự chừa vùng logo BDU &amp; footer.
-                </p>
-
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <input
-                    type="text"
-                    value={imageCustomPrompt}
-                    onChange={(e) => updateDraft({ imageCustomPrompt: e.target.value })}
-                    placeholder="Gợi ý thêm (tuỳ chọn): VD 3D hoạt hình, sinh viên năng động..."
-                    className="flex-1 rounded-lg border border-[#F5DDE5] bg-white px-3 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={generatingImage}
-                    onClick={handleGenerateImage}
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#E87AA4] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#D96592] disabled:opacity-60"
-                  >
-                    {generatingImage ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        <span>Đang vẽ...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Wand2 className="h-3.5 w-3.5" />
-                        <span>Tạo ảnh</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {imageErrorMsg ? (
-                  <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                    {imageErrorMsg}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-          </section>
-
           {/* THANH LƯU & LÊN LỊCH: 1 dòng gọn rõ, 1 nút hành động chính duy nhất */}
           <section className="rounded-2xl border border-[#F5DDE5] bg-[#FCEAF0]/45 p-4">
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-end">
@@ -1374,8 +1207,16 @@ export function AiStudioClient() {
           </section>
         </div>
 
-        {/* CỘT PHẢI (Sticky): Xem trước trực tiếp trên Facebook */}
+        {/* CỘT PHẢI (Sticky): Xem trước trực tiếp trên Facebook + Tải/Tạo ảnh trực tiếp trong khung ảnh */}
         <aside className="xl:sticky xl:top-6 xl:col-span-5">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleLocalFileUpload}
+            className="hidden"
+          />
+
           <div className="rounded-3xl border border-[#F5DDE5] bg-gradient-to-b from-[#FCEAF0]/40 via-[#FFF8FA] to-[#FFFFFF] p-4 shadow-soft">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-[#2D2328]">
@@ -1426,20 +1267,54 @@ export function AiStudioClient() {
                   ) : null}
                   <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/75" />
 
-                  <div className="relative z-10 flex items-center gap-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/bdu-logo.jpg"
-                      alt="Logo Đại học Bình Dương"
-                      className="h-8 w-8 shrink-0 rounded-full bg-white object-cover ring-2 ring-[#E87AA4]"
-                    />
-                    <div>
-                      <p className="text-xs font-bold leading-tight">Đại học Bình Dương</p>
-                      <p className="text-[10px] text-white/80">
-                        {scheduledDate
-                          ? `${scheduledDate}${scheduledSlot ? ` · ${scheduledSlot}` : ''}`
-                          : 'Vừa xong'}
-                      </p>
+                  <div className="relative z-10 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/bdu-logo.jpg"
+                        alt="Logo Đại học Bình Dương"
+                        className="h-8 w-8 shrink-0 rounded-full bg-white object-cover ring-2 ring-[#E87AA4]"
+                      />
+                      <div>
+                        <p className="text-xs font-bold leading-tight">Đại học Bình Dương</p>
+                        <p className="text-[10px] text-white/80">
+                          {scheduledDate
+                            ? `${scheduledDate}${scheduledSlot ? ` · ${scheduledSlot}` : ''}`
+                            : 'Vừa xong'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        title="Tải ảnh nền Story"
+                        className="rounded-full bg-black/45 p-1.5 text-white backdrop-blur-sm hover:bg-black/65"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAiImagePanelOpen((prev) => !prev)}
+                        title="Tạo ảnh nền bằng AI"
+                        className="rounded-full bg-[#E87AA4] p-1.5 text-white shadow hover:bg-[#D96592]"
+                      >
+                        <Wand2 className="h-3.5 w-3.5" />
+                      </button>
+                      {activeMediaUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGeneratedImage(null);
+                            setUploadedPreviewUrl(null);
+                          }}
+                          title="Gỡ ảnh"
+                          className="rounded-full bg-black/45 p-1.5 text-white backdrop-blur-sm hover:bg-red-600"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
                     </div>
                   </div>
 
@@ -1504,25 +1379,87 @@ export function AiStudioClient() {
                     )}
                   </div>
 
-                  <div className="relative bg-[#F5F2F4]">
+                  <div className="group relative bg-[#F5F2F4]">
                     {generatingImage ? (
                       <div className="flex aspect-square max-h-[340px] w-full flex-col items-center justify-center gap-2 text-xs text-[#7A636E]">
                         <Loader2 className="h-7 w-7 animate-spin text-[#E87AA4]" />
                         <span>Đang tạo ảnh Poster BDU...</span>
                       </div>
                     ) : activeMediaUrl ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={activeMediaUrl}
-                        alt={title || 'Xem trước ảnh bài đăng BDU'}
-                        className="max-h-[380px] w-full bg-[#FAF7F8] object-contain"
-                      />
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={activeMediaUrl}
+                          alt={title || 'Xem trước ảnh bài đăng BDU'}
+                          className="max-h-[380px] w-full bg-[#FAF7F8] object-contain"
+                        />
+                        {/* Thanh thao tác nổi gọn trên góc phải ảnh */}
+                        <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded-xl bg-[#2D2328]/75 p-1 text-white backdrop-blur-sm">
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold hover:bg-white/15"
+                          >
+                            <Upload className="h-3 w-3" />
+                            <span>Đổi ảnh</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAiImagePanelOpen((prev) => !prev)}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold hover:bg-white/15"
+                          >
+                            <Wand2 className="h-3 w-3" />
+                            <span>AI</span>
+                          </button>
+                          {generatedImage ? (
+                            <button
+                              type="button"
+                              onClick={handleDownloadImage}
+                              title="Tải ảnh PNG"
+                              className="rounded-lg p-1 hover:bg-white/15"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGeneratedImage(null);
+                              setUploadedPreviewUrl(null);
+                            }}
+                            title="Gỡ ảnh"
+                            className="rounded-lg p-1 hover:bg-red-500/80"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </>
                     ) : (
-                      <div className="flex aspect-[4/3] max-h-[260px] w-full flex-col items-center justify-center gap-1.5 text-[#B8A6AF]">
-                        <ImageIcon className="h-10 w-10 stroke-[1.3]" />
-                        <span className="text-[11px] font-medium">
-                          Khung ảnh bài đăng
-                        </span>
+                      <div className="flex aspect-[4/3] max-h-[270px] w-full flex-col items-center justify-center gap-3 px-4 text-center">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#E87AA4] shadow-sm ring-1 ring-[#F5DDE5]">
+                          <ImageIcon className="h-5 w-5" />
+                        </div>
+                        <p className="text-xs font-medium text-[#7A636E]">
+                          Thêm ảnh minh họa hoặc tạo Poster trực tiếp tại đây
+                        </p>
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5DDE5] bg-white px-3.5 py-2 text-xs font-semibold text-[#2D2328] shadow-sm transition hover:bg-[#FCEAF0]"
+                          >
+                            <Upload className="h-3.5 w-3.5 text-[#E87AA4]" />
+                            <span>Tải ảnh lên</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAiImagePanelOpen((prev) => !prev)}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#E87AA4] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#D96592]"
+                          >
+                            <Wand2 className="h-3.5 w-3.5" />
+                            <span>Tạo ảnh bằng AI</span>
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1544,6 +1481,101 @@ export function AiStudioClient() {
                 </div>
               )}
             </div>
+
+            {/* Popover Tạo ảnh AI xổ gọn ngay dưới khung Xem trước khi bấm "Tạo ảnh bằng AI" */}
+            {aiImagePanelOpen ? (
+              <div className="mt-3 space-y-2.5 rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] p-3.5 shadow-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2D2328]">
+                    <Wand2 className="h-3.5 w-3.5 text-[#E87AA4]" />
+                    <span>Tạo ảnh Poster chuẩn BDU</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAiImagePanelOpen(false)}
+                    aria-label="Đóng khung tạo ảnh"
+                    className="rounded-lg p-1 text-[#7A636E] hover:bg-[#FCEAF0]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <select
+                    aria-label="Phong cách BDU"
+                    value={imagePreset}
+                    onChange={(e) =>
+                      updateDraft({ imagePreset: e.target.value as PosterPresetId })
+                    }
+                    className="rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2 py-1.5 text-[11px] font-semibold text-[#2D2328]"
+                  >
+                    {BDU_POSTER_PRESETS.map((preset) => (
+                      <option key={preset.id} value={preset.id}>
+                        {preset.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Tỉ lệ ảnh"
+                    value={imageAspectRatio}
+                    onChange={(e) =>
+                      updateDraft({ imageAspectRatio: e.target.value as AspectRatio })
+                    }
+                    className="rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2 py-1.5 text-[11px] font-semibold text-[#2D2328]"
+                  >
+                    {ASPECT_RATIO_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Chế độ chữ trên ảnh"
+                    value={imageStyleMode}
+                    onChange={(e) =>
+                      updateDraft({ imageStyleMode: e.target.value as PosterStyleMode })
+                    }
+                    className="rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2 py-1.5 text-[11px] font-semibold text-[#2D2328]"
+                  >
+                    <option value="clean">Nền sạch (Canva)</option>
+                    <option value="poster">Bố cục Poster</option>
+                  </select>
+                </div>
+
+                <p className="text-[11px] text-[#7A636E]">{activePreset.paletteSummary}</p>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={imageCustomPrompt}
+                    onChange={(e) => updateDraft({ imageCustomPrompt: e.target.value })}
+                    placeholder="Gợi ý thêm (VD: 3D hoạt hình, sinh viên năng động...)"
+                    className="min-w-0 flex-1 rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={generatingImage}
+                    onClick={handleGenerateImage}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#E87AA4] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#D96592] disabled:opacity-60"
+                  >
+                    {generatingImage ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Wand2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>Tạo ảnh</span>
+                  </button>
+                </div>
+
+                {imageErrorMsg ? (
+                  <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                    {imageErrorMsg}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </aside>
       </div>
