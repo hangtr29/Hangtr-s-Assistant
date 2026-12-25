@@ -30,6 +30,7 @@ import type {
   ContentType,
   Faculty,
   GoldenSlot,
+  StyleSample,
 } from '@/lib/db';
 import {
   BDU_ADMISSIONS_URL,
@@ -204,17 +205,76 @@ export function AiStudioClient() {
     [updateDraft]
   );
 
-  // Nếu mở từ đường dẫn /ai-studio?contentId=... thì tự động nạp bản ghi đó
+  // Xử lý query params khi điều hướng từ Sổ tay Khoa, Kho văn phong hoặc Takenote
   useEffect(() => {
-    if (!hydrated || resumableContents.length === 0 || typeof window === 'undefined') return;
+    if (!hydrated || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    const targetId = params.get('contentId');
-    if (!targetId) return;
-    const found = resumableContents.find((c) => String(c.id) === targetId);
-    if (found && editingContentId !== String(found.id)) {
-      applyContentToDraft(found);
+    const targetContentId = params.get('contentId');
+    const targetMethod = params.get('method');
+    const targetFacultyId = params.get('faculty_id');
+    const targetStyleSampleId = params.get('style_sample_id');
+
+    if (targetContentId && resumableContents.length > 0) {
+      const found = resumableContents.find((c) => String(c.id) === targetContentId);
+      if (found) {
+        applyContentToDraft(found);
+        window.history.replaceState({}, '', '/ai-studio');
+      }
+      return;
     }
-  }, [hydrated, resumableContents, editingContentId, applyContentToDraft]);
+
+    if (targetMethod === 'faculty' || targetFacultyId) {
+      if (targetFacultyId && loadingFaculties) return;
+      const fac = targetFacultyId
+        ? faculties.find((f) => String(f.id) === targetFacultyId)
+        : null;
+      const facContact = fac
+        ? [fac.contact_name, fac.contact_phone].filter(Boolean).join(' · ')
+        : '';
+      updateDraft({
+        method: 'faculty',
+        faculty_id: targetFacultyId ?? '',
+        ...(facContact ? { contact_person: facContact } : {}),
+      });
+      if (fac) {
+        setSavedNotice(`Đã chọn sẵn tab "Từ Fanpage Khoa" — ${fac.name}.`);
+      }
+      window.history.replaceState({}, '', '/ai-studio');
+      return;
+    }
+
+    if (targetStyleSampleId) {
+      let cancelled = false;
+      (async () => {
+        try {
+          const res = await fetch('/api/style-samples', { cache: 'no-store' });
+          if (!res.ok || cancelled) return;
+          const data = (await res.json()) as { samples?: StyleSample[] };
+          const sample = data.samples?.find((s) => String(s.id) === targetStyleSampleId);
+          if (sample && !cancelled) {
+            updateDraft({
+              method: 'event',
+              reference_caption: sample.content,
+            });
+            setSavedNotice(`Đã nạp bài hay "${sample.title}" vào ô Caption tham khảo.`);
+            window.history.replaceState({}, '', '/ai-studio');
+          }
+        } catch {
+          // Bỏ qua lỗi nạp mẫu
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [
+    hydrated,
+    resumableContents,
+    faculties,
+    loadingFaculties,
+    applyContentToDraft,
+    updateDraft,
+  ]);
 
   const selectedFaculty = faculties.find((f) => String(f.id) === facultyId) ?? null;
 

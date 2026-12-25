@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertCircle,
   BarChart3,
@@ -257,7 +258,7 @@ export function StyleMetricsClient() {
         className="space-y-3 rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] p-4 shadow-soft"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#2D2328]">Thêm bài mẫu văn phong chuẩn BDU</h2>
+          <h2 className="text-sm font-bold text-[#2D2328]">Lưu bài hay (Kho văn phong chuẩn BDU)</h2>
           {hasDraft ? (
             <button
               type="button"
@@ -415,6 +416,14 @@ export function StyleMetricsClient() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
+                    <Link
+                      href={`/ai-studio?style_sample_id=${encodeURIComponent(key)}`}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#F5C6D7] bg-[#FCEAF0] px-2.5 py-1.5 text-[11px] font-semibold text-[#B83B6E] hover:bg-[#F7DCE6]"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      <span>Dùng làm mẫu biên tập</span>
+                    </Link>
+
                     <button
                       type="button"
                       disabled={isBusy}

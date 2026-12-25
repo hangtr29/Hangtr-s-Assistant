@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertCircle,
   Building2,
@@ -14,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   Trash2,
   User,
   X,
@@ -40,7 +42,7 @@ const INITIAL_DRAFT: FacultyFormDraft = {
 const STORAGE_KEY = 'hangtr_draft_faculties_v1';
 
 function formatCheckedAt(iso: string | null): string {
-  if (!iso) return 'Chưa rà soát';
+  if (!iso) return 'Chưa check';
   try {
     return new Intl.DateTimeFormat('vi-VN', {
       day: '2-digit',
@@ -50,6 +52,21 @@ function formatCheckedAt(iso: string | null): string {
     }).format(new Date(iso));
   } catch {
     return iso;
+  }
+}
+
+function isCheckedToday(iso: string | null): boolean {
+  if (!iso) return false;
+  try {
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    return fmt.format(new Date(iso)) === fmt.format(new Date());
+  } catch {
+    return false;
   }
 }
 
@@ -436,7 +453,13 @@ export function FacultiesClient() {
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-bold text-[#2D2328]">{fac.name}</h3>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF8FA] px-2 py-0.5 text-[11px] text-[#7A636E] ring-1 ring-[#F5DDE5]">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] ring-1 ${
+                          isCheckedToday(fac.last_checked_at)
+                            ? 'bg-[#E9F8EF] font-semibold text-[#1E7A45] ring-[#C5EBD5]'
+                            : 'bg-[#FFF8FA] text-[#7A636E] ring-[#F5DDE5]'
+                        }`}
+                      >
                         <Clock className="h-3 w-3 text-[#E87AA4]" />
                         {formatCheckedAt(fac.last_checked_at)}
                       </span>
@@ -463,7 +486,7 @@ export function FacultiesClient() {
                           className="inline-flex items-center gap-1 font-semibold text-[#B83B6E] hover:underline"
                         >
                           <ExternalLink className="h-3 w-3" />
-                          <span>Mở Fanpage</span>
+                          <span>Mở nhanh</span>
                         </a>
                       ) : null}
                     </div>
@@ -474,6 +497,14 @@ export function FacultiesClient() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
+                    <Link
+                      href={`/ai-studio?method=faculty&faculty_id=${encodeURIComponent(key)}`}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#F5C6D7] bg-[#FCEAF0] px-2.5 py-1.5 text-[11px] font-semibold text-[#B83B6E] hover:bg-[#F7DCE6]"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      <span>Lấy bài sang AI Studio</span>
+                    </Link>
+
                     <button
                       type="button"
                       disabled={isBusy}
@@ -481,13 +512,13 @@ export function FacultiesClient() {
                         handlePatch(
                           fac.id,
                           { markChecked: true },
-                          `Đã đánh dấu rà soát "${fac.name}".`
+                          `Đã check hôm nay cho "${fac.name}".`
                         )
                       }
                       className="inline-flex items-center gap-1 rounded-xl border border-[#C5EBD5] bg-[#E9F8EF] px-2.5 py-1.5 text-[11px] font-semibold text-[#1E7A45] hover:bg-[#DCF4E6]"
                     >
                       <Check className="h-3 w-3" />
-                      <span>Đã rà soát</span>
+                      <span>Đã check hôm nay</span>
                     </button>
 
                     <button
