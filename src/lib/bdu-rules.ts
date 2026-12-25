@@ -180,6 +180,7 @@ export interface DashboardResponse {
   unslottedItems: Content[];
   goldenSlots: GoldenSlotSummary[];
   tetCampaign: Content | null;
+  takenotes: Content[];
   statusCounts: Record<ContentStatus, number>;
   totalContents: number;
   facultyCount: number;

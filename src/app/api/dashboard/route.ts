@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
     const rawDate = request.nextUrl.searchParams.get('date');
     const selectedDate = rawDate && isValidDateString(rawDate) ? rawDate : today;
 
-    const [dailyRows, tetRows, statusRows, facultyRows] = await Promise.all([
+    const [dailyRows, tetRows, statusRows, facultyRows, takenoteRows] = await Promise.all([
       sql`
         SELECT *
         FROM contents
@@ -92,6 +92,14 @@ export async function GET(request: NextRequest) {
       sql`
         SELECT COUNT(*)::int AS count
         FROM faculties
+      `,
+      sql`
+        SELECT *
+        FROM contents
+        ORDER BY
+          CASE WHEN status = 'published' THEN 1 ELSE 0 END,
+          created_at DESC
+        LIMIT 50
       `,
     ]);
 
@@ -138,6 +146,8 @@ export async function GET(request: NextRequest) {
         ? normalizeContentRow(tetRows[0] as Record<string, unknown>)
         : null;
 
+    const takenotes = (takenoteRows as Record<string, unknown>[]).map(normalizeContentRow);
+
     const payload: DashboardResponse = {
       date: selectedDate,
       today,
@@ -147,6 +157,7 @@ export async function GET(request: NextRequest) {
       unslottedItems,
       goldenSlots,
       tetCampaign,
+      takenotes,
       statusCounts,
       totalContents,
       facultyCount,

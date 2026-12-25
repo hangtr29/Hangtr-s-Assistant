@@ -3,7 +3,9 @@ import {
   hasDatabaseUrl,
   sql,
   type Content,
+  type ContentMethod,
   type ContentStatus,
+  type ContentType,
   type GoldenSlot,
 } from '@/lib/db';
 import {
@@ -21,8 +23,8 @@ function normalizeContentRow(row: Record<string, unknown>): Content {
   return {
     id: row.id as Content['id'],
     title: String(row.title ?? ''),
-    type: (row.type === 'story' ? 'story' : 'post') as Content['type'],
-    method: (row.method === 'faculty' ? 'faculty' : 'event') as Content['method'],
+    type: (row.type === 'story' ? 'story' : 'post') as ContentType,
+    method: (row.method === 'faculty' ? 'faculty' : 'event') as ContentMethod,
     faculty_id: (row.faculty_id as Content['faculty_id']) ?? null,
     source_text: row.source_text != null ? String(row.source_text) : null,
     source_url: row.source_url != null ? String(row.source_url) : null,
@@ -34,17 +36,26 @@ function normalizeContentRow(row: Record<string, unknown>): Content {
     scheduled_slot: (row.scheduled_slot as GoldenSlot | null) ?? null,
     media_url: row.media_url != null ? String(row.media_url) : null,
     contact_person: row.contact_person != null ? String(row.contact_person) : null,
-    created_at: row.created_at ? new Date(String(row.created_at)).toISOString() : new Date().toISOString(),
+    created_at: row.created_at
+      ? new Date(String(row.created_at)).toISOString()
+      : new Date().toISOString(),
   };
 }
 
 interface PatchContentPayload {
+  title?: string;
+  type?: ContentType;
+  method?: ContentMethod;
+  source_text?: string | null;
+  source_url?: string | null;
+  cta_url?: string | null;
+  caption_final?: string | null;
+  poster_brief?: string | null;
   status?: ContentStatus;
   scheduled_date?: string | null;
   scheduled_slot?: GoldenSlot | null;
-  caption_final?: string | null;
-  poster_brief?: string | null;
-  cta_url?: string | null;
+  contact_person?: string | null;
+  media_url?: string | null;
 }
 
 export async function PATCH(
@@ -72,6 +83,17 @@ export async function PATCH(
 
     const existing = normalizeContentRow(existingRows[0] as Record<string, unknown>);
 
+    const nextTitle =
+      typeof body.title === 'string' && body.title.trim().length > 0
+        ? body.title.trim()
+        : existing.title;
+
+    const nextType: ContentType =
+      body.type === 'post' || body.type === 'story' ? body.type : existing.type;
+
+    const nextMethod: ContentMethod =
+      body.method === 'event' || body.method === 'faculty' ? body.method : existing.method;
+
     const nextStatus: ContentStatus = isValidContentStatus(body.status)
       ? body.status
       : existing.status;
@@ -90,15 +112,25 @@ export async function PATCH(
           ? body.scheduled_slot
           : null;
 
-    const nextCaption =
-      body.caption_final === undefined ? existing.caption_final : body.caption_final;
-    const nextBrief =
-      body.poster_brief === undefined ? existing.poster_brief : body.poster_brief;
+    const nextSourceText =
+      body.source_text === undefined ? existing.source_text : body.source_text?.trim() || null;
+    const nextSourceUrl =
+      body.source_url === undefined ? existing.source_url : body.source_url?.trim() || null;
     const nextCtaUrl =
-      body.cta_url === undefined ? existing.cta_url : body.cta_url;
+      body.cta_url === undefined ? existing.cta_url : body.cta_url?.trim() || null;
+    const nextCaption =
+      body.caption_final === undefined ? existing.caption_final : body.caption_final?.trim() || null;
+    const nextBrief =
+      body.poster_brief === undefined ? existing.poster_brief : body.poster_brief?.trim() || null;
+    const nextContact =
+      body.contact_person === undefined
+        ? existing.contact_person
+        : body.contact_person?.trim() || null;
+    const nextMediaUrl =
+      body.media_url === undefined ? existing.media_url : body.media_url?.trim() || null;
 
-    // Kiểm tra hạn mức 3 Post/ngày nếu bài Post chuyển sang trạng thái hoạt động trên ngày đã đầy
-    if (existing.type === 'post' && nextStatus !== 'idea' && nextDate) {
+    // Kiểm tra hạn mức 3 Post/ngày nếu là bài Post ở trạng thái hoạt động có ngày đăng
+    if (nextType === 'post' && nextStatus !== 'idea' && nextDate) {
       const countRows = await sql`
         SELECT COUNT(*)::int AS count
         FROM contents
@@ -122,12 +154,19 @@ export async function PATCH(
 
     const updatedRows = await sql`
       UPDATE contents
-      SET status = ${nextStatus},
-          scheduled_date = ${nextDate},
-          scheduled_slot = ${nextSlot},
+      SET title = ${nextTitle},
+          type = ${nextType},
+          method = ${nextMethod},
+          source_text = ${nextSourceText},
+          source_url = ${nextSourceUrl},
+          cta_url = ${nextCtaUrl},
           caption_final = ${nextCaption},
           poster_brief = ${nextBrief},
-          cta_url = ${nextCtaUrl}
+          status = ${nextStatus},
+          scheduled_date = ${nextDate},
+          scheduled_slot = ${nextSlot},
+          contact_person = ${nextContact},
+          media_url = ${nextMediaUrl}
       WHERE id::text = ${id}
       RETURNING *
     `;
@@ -139,6 +178,39 @@ export async function PATCH(
     console.error('[PATCH /api/contents/[id]] Lỗi cập nhật:', error);
     return NextResponse.json(
       { error: 'Không thể cập nhật nội dung. Vui lòng thử lại.' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  if (!hasDatabaseUrl()) {
+    return NextResponse.json(
+      { error: 'Chưa cấu hình DATABASE_URL cho Neon PostgreSQL.' },
+      { status: 503 }
+    );
+  }
+
+  try {
+    const { id } = await context.params;
+    const deletedRows = await sql`
+      DELETE FROM contents
+      WHERE id::text = ${id}
+      RETURNING id
+    `;
+
+    if (deletedRows.length === 0) {
+      return NextResponse.json({ error: 'Không tìm thấy nội dung cần xóa.' }, { status: 404 });
+    }
+
+    return NextResponse.json({ deleted: true, id });
+  } catch (error) {
+    console.error('[DELETE /api/contents/[id]] Lỗi xóa:', error);
+    return NextResponse.json(
+      { error: 'Không thể xóa nội dung. Vui lòng thử lại.' },
       { status: 500 }
     );
   }
