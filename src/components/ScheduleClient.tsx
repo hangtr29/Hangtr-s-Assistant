@@ -9,8 +9,13 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Copy,
   ExternalLink,
+  Eye,
   FileText,
+  Image as ImageIcon,
+  LayoutList,
+  Link2,
   Loader2,
   Pencil,
   RefreshCw,
@@ -33,8 +38,10 @@ import { usePersistedDraft } from '@/lib/use-persisted-draft';
 
 type StatusFilter = 'all' | 'active' | ContentStatus;
 type TypeFilter = 'all' | ContentType;
+type ViewMode = 'review' | 'list';
 
 interface ScheduleDraft extends Record<string, unknown> {
+  viewMode: ViewMode;
   filterDate: string;
   filterStatus: StatusFilter;
   filterType: TypeFilter;
@@ -49,8 +56,9 @@ interface ScheduleDraft extends Record<string, unknown> {
 }
 
 const INITIAL_SCHEDULE_DRAFT: ScheduleDraft = {
+  viewMode: 'review',
   filterDate: '',
-  filterStatus: 'all',
+  filterStatus: 'active',
   filterType: 'all',
   title: '',
   sourceText: '',
@@ -74,6 +82,7 @@ export function ScheduleClient() {
   });
 
   const {
+    viewMode,
     filterDate,
     filterStatus,
     filterType,
@@ -94,6 +103,9 @@ export function ScheduleClient() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [expandedSourceIds, setExpandedSourceIds] = useState<Record<string, boolean>>({});
+  const [previewItem, setPreviewItem] = useState<Content | null>(null);
 
   // Inline schedule picker ("Đăng lên Lịch")
   const [schedulingId, setSchedulingId] = useState<string | null>(null);
@@ -303,6 +315,29 @@ export function ScheduleClient() {
     return true;
   });
 
+  async function handleCopyText(copyId: string, text: string) {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(copyId);
+      setTimeout(() => setCopiedKey((prev) => (prev === copyId ? null : prev)), 2000);
+    } catch {
+      // Ignore clipboard error
+    }
+  }
+
+  function toggleSourcePreview(id: string) {
+    setExpandedSourceIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  const queueCounts = {
+    idea: contents.filter((c) => c.status === 'idea').length,
+    editing: contents.filter((c) => c.status === 'editing').length,
+    design: contents.filter((c) => c.status === 'design').length,
+    scheduled: contents.filter((c) => c.status === 'scheduled').length,
+    published: contents.filter((c) => c.status === 'published').length,
+  };
+
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -470,10 +505,38 @@ export function ScheduleClient() {
         </div>
       </form>
 
-      {/* Bộ lọc ngày / trạng thái / loại (được lưu tự động localStorage) */}
+      {/* Bộ lọc ngày / trạng thái / loại + chuyển chế độ Review tổng / Danh sách gọn */}
       <div className="rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] p-4 shadow-soft">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F5DDE5] pb-3">
           <div className="flex flex-wrap items-center gap-2">
+            {/* Chuyển chế độ xem */}
+            <div className="inline-flex rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-1">
+              <button
+                type="button"
+                onClick={() => updateDraft({ viewMode: 'review' })}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  viewMode === 'review'
+                    ? 'bg-[#E87AA4] text-white shadow-sm'
+                    : 'text-[#7A636E] hover:text-[#2D2328]'
+                }`}
+              >
+                <Eye className="h-3.5 w-3.5" />
+                <span>Review tổng ({filteredContents.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => updateDraft({ viewMode: 'list' })}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  viewMode === 'list'
+                    ? 'bg-[#E87AA4] text-white shadow-sm'
+                    : 'text-[#7A636E] hover:text-[#2D2328]'
+                }`}
+              >
+                <LayoutList className="h-3.5 w-3.5" />
+                <span>Danh sách gọn</span>
+              </button>
+            </div>
+
             <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-xs text-[#2D2328]">
               <Calendar className="h-3.5 w-3.5 text-[#E87AA4]" />
               <input
@@ -507,7 +570,7 @@ export function ScheduleClient() {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {(['all', 'active', ...STATUS_ORDER] as StatusFilter[]).map((st) => (
+            {(['active', 'all', ...STATUS_ORDER] as StatusFilter[]).map((st) => (
               <button
                 key={st}
                 type="button"
@@ -521,8 +584,8 @@ export function ScheduleClient() {
                 {st === 'all'
                   ? `Tất cả (${contents.length})`
                   : st === 'active'
-                    ? 'Đang xử lý'
-                    : STATUS_LABELS[st]}
+                    ? `Hàng chờ (${contents.length - queueCounts.published})`
+                    : `${STATUS_LABELS[st]} (${queueCounts[st]})`}
               </button>
             ))}
           </div>
@@ -535,6 +598,403 @@ export function ScheduleClient() {
         ) : filteredContents.length === 0 ? (
           <div className="py-10 text-center text-xs text-[#7A636E]">
             Không có nội dung nào khớp bộ lọc hiện tại.
+          </div>
+        ) : viewMode === 'review' ? (
+          /* CHẾ ĐỘ REVIEW TỔNG HÀNG CHỜ: Hiển thị đầy đủ Caption + Brief Poster + Link CTA + Duyệt nhanh */
+          <div className="mt-4 space-y-4">
+            {filteredContents.map((item, idx) => {
+              const key = String(item.id);
+              const isBusy = busyId === key;
+              const isEditing = editingId === key;
+              const isScheduling = schedulingId === key;
+              const isStory = item.type === 'story';
+              const showSource = Boolean(expandedSourceIds[key]);
+
+              if (isEditing) {
+                return (
+                  <div
+                    key={key}
+                    className="space-y-2.5 rounded-2xl border border-[#E87AA4] bg-[#FFF8FA]/60 p-4"
+                  >
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                      <input
+                        type="text"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        className="rounded-xl border border-[#F5DDE5] bg-white px-3 py-1.5 text-sm font-medium text-[#2D2328] sm:col-span-5"
+                      />
+                      <select
+                        value={editType}
+                        onChange={(e) => setEditType(e.target.value as ContentType)}
+                        className="rounded-xl border border-[#F5DDE5] bg-white px-2 py-1.5 text-xs font-semibold sm:col-span-2"
+                      >
+                        <option value="post">Post</option>
+                        <option value="story">Story</option>
+                      </select>
+                      <select
+                        value={editStatus}
+                        onChange={(e) => setEditStatus(e.target.value as ContentStatus)}
+                        className="rounded-xl border border-[#F5DDE5] bg-white px-2 py-1.5 text-xs font-semibold sm:col-span-2"
+                      >
+                        {STATUS_ORDER.map((st) => (
+                          <option key={st} value={st}>
+                            {STATUS_LABELS[st]}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="date"
+                        value={editDate}
+                        onChange={(e) => setEditDate(e.target.value)}
+                        className="rounded-xl border border-[#F5DDE5] bg-white px-2 py-1.5 text-xs sm:col-span-2"
+                      />
+                      <select
+                        value={editSlot}
+                        disabled={!editDate}
+                        onChange={(e) => setEditSlot(e.target.value as GoldenSlot | '')}
+                        className="rounded-xl border border-[#F5DDE5] bg-white px-2 py-1.5 text-xs disabled:opacity-50 sm:col-span-1"
+                      >
+                        <option value="">Giờ</option>
+                        {GOLDEN_SLOTS.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <textarea
+                      rows={6}
+                      value={editCaption}
+                      onChange={(e) => setEditCaption(e.target.value)}
+                      placeholder="Caption / Nội dung..."
+                      className="w-full rounded-xl border border-[#F5DDE5] bg-white px-3 py-2 text-xs leading-relaxed text-[#2D2328]"
+                    />
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <input
+                        type="text"
+                        value={editContact}
+                        onChange={(e) => setEditContact(e.target.value)}
+                        placeholder="Đầu mối liên hệ"
+                        className="w-full rounded-xl border border-[#F5DDE5] bg-white px-3 py-1.5 text-xs sm:max-w-xs"
+                      />
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          className="rounded-lg border border-[#F5DDE5] bg-white px-3 py-1.5 text-xs font-semibold text-[#7A636E]"
+                        >
+                          Huỷ
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleSaveEdit(item)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#E87AA4] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#D96592]"
+                        >
+                          {isBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                          <span>Lưu Neon</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <article
+                  key={key}
+                  className="overflow-hidden rounded-2xl border border-[#F5DDE5] bg-[#FFF8FA]/45 shadow-sm"
+                >
+                  {/* Header thẻ review */}
+                  <div className="flex flex-col gap-2.5 border-b border-[#F5DDE5] bg-[#FFFFFF] px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#FCEAF0] text-[11px] font-bold text-[#B83B6E]">
+                          {idx + 1}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                            isStory ? 'bg-[#FCEAF0] text-[#B83B6E]' : 'bg-[#2D2328] text-white'
+                          }`}
+                        >
+                          {isStory ? <Sparkles className="h-2.5 w-2.5" /> : <FileText className="h-2.5 w-2.5" />}
+                          {isStory ? 'Story' : 'Post'}
+                        </span>
+                        <h3 className="text-sm font-bold text-[#2D2328]">{item.title}</h3>
+                        {item.scheduled_date ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF8FA] px-2 py-0.5 text-[11px] font-semibold text-[#B83B6E] ring-1 ring-[#F5C6D7]">
+                            <Clock className="h-3 w-3 text-[#E87AA4]" />
+                            {item.scheduled_date}
+                            {item.scheduled_slot ? ` · ${item.scheduled_slot}` : ''}
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-[#F8F3F5] px-2 py-0.5 text-[11px] text-[#7A636E]">
+                            Chưa gắn lịch
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#7A636E]">
+                        {item.contact_person ? (
+                          <span className="inline-flex items-center gap-1">
+                            <User className="h-3 w-3 text-[#E87AA4]" />
+                            {item.contact_person}
+                          </span>
+                        ) : null}
+                        {item.cta_url ? (
+                          <a
+                            href={item.cta_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-[#B83B6E] hover:underline"
+                          >
+                            <Link2 className="h-3 w-3" />
+                            <span>CTA: {item.cta_url}</span>
+                          </a>
+                        ) : null}
+                        {item.source_url ? (
+                          <a
+                            href={item.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-[#7A636E] hover:text-[#B83B6E] hover:underline"
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            <span>Link bài gốc</span>
+                          </a>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {/* Thanh thao tác duyệt nhanh */}
+                    <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
+                      {item.status !== 'published' ? (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => {
+                            if (isScheduling) {
+                              setSchedulingId(null);
+                            } else {
+                              setSchedulingId(key);
+                              setSchedDate(item.scheduled_date || getTodayInVietnam());
+                              setSchedSlot(item.scheduled_slot || '10:00');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#F5C6D7] bg-[#FCEAF0] px-2.5 py-1.5 text-[11px] font-semibold text-[#B83B6E] hover:bg-[#F7DCE6]"
+                        >
+                          <Calendar className="h-3 w-3" />
+                          <span>Đăng lên Lịch</span>
+                        </button>
+                      ) : null}
+
+                      {item.status !== 'published' ? (
+                        <Link
+                          href={`/ai-studio?contentId=${encodeURIComponent(key)}`}
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-[11px] font-semibold text-[#B83B6E] hover:bg-[#FCEAF0]"
+                        >
+                          <Sparkles className="h-3 w-3" />
+                          <span>Sửa ở AI Studio</span>
+                        </Link>
+                      ) : null}
+
+                      <select
+                        aria-label={`Trạng thái ${item.title}`}
+                        value={item.status}
+                        disabled={isBusy}
+                        onChange={(e) =>
+                          handlePatch(
+                            item.id,
+                            { status: e.target.value as ContentStatus },
+                            `Đã chuyển "${item.title}" sang ${STATUS_LABELS[e.target.value as ContentStatus]}.`
+                          )
+                        }
+                        className={`cursor-pointer rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold focus:outline-none ${
+                          STATUS_BADGE_CLASSES[item.status]
+                        }`}
+                      >
+                        {STATUS_ORDER.map((st) => (
+                          <option key={st} value={st}>
+                            {STATUS_LABELS[st]}
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => startEdit(item)}
+                        aria-label="Sửa"
+                        className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-1.5 text-[#7A636E] hover:bg-[#FCEAF0] hover:text-[#2D2328]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+
+                      {confirmDeleteId === key ? (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleDelete(item.id)}
+                          className="rounded-xl bg-red-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-red-700"
+                        >
+                          Xóa?
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setConfirmDeleteId(key)}
+                          aria-label="Xóa"
+                          className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-1.5 text-[#7A636E] hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Khung chọn lịch inline nếu đang mở */}
+                  {isScheduling ? (
+                    <div className="flex flex-wrap items-center gap-2 border-b border-[#F5DDE5] bg-[#FCEAF0]/40 px-4 py-2.5">
+                      <span className="text-xs font-semibold text-[#2D2328]">Chọn lịch đăng:</span>
+                      <input
+                        type="date"
+                        value={schedDate}
+                        onChange={(e) => setSchedDate(e.target.value)}
+                        className="rounded-lg border border-[#F5DDE5] bg-white px-2.5 py-1 text-xs"
+                      />
+                      <select
+                        value={schedSlot}
+                        onChange={(e) => setSchedSlot(e.target.value as GoldenSlot)}
+                        className="rounded-lg border border-[#F5DDE5] bg-white px-2.5 py-1 text-xs font-semibold"
+                      >
+                        {GOLDEN_SLOTS.map((slot) => (
+                          <option key={slot} value={slot}>
+                            {slot}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handlePublishToSchedule(item)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#E87AA4] px-3 py-1 text-xs font-semibold text-white hover:bg-[#D96592]"
+                      >
+                        {isBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                        <span>Xác nhận lên lịch</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSchedulingId(null)}
+                        className="text-xs font-semibold text-[#7A636E] hover:text-[#2D2328]"
+                      >
+                        Đóng
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {/* Nội dung đầy đủ: Caption + Brief Poster */}
+                  <div className="grid grid-cols-1 gap-3 p-4 lg:grid-cols-12">
+                    <div
+                      className={`rounded-xl border border-[#F5DDE5] bg-[#FFFFFF] p-3.5 ${
+                        item.poster_brief ? 'lg:col-span-7' : 'lg:col-span-12'
+                      }`}
+                    >
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2D2328]">
+                          <FileText className="h-3.5 w-3.5 text-[#E87AA4]" />
+                          {item.caption_final ? 'Caption hoàn chỉnh' : 'Nội dung ghi chú / nguồn'}
+                        </span>
+                        {item.caption_final || item.source_text ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyText(
+                                `cap-${key}`,
+                                item.caption_final || item.source_text || ''
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2 py-0.5 text-[11px] font-semibold text-[#B83B6E] hover:bg-[#FCEAF0]"
+                          >
+                            {copiedKey === `cap-${key}` ? (
+                              <>
+                                <Check className="h-3 w-3 text-[#1E7A45]" />
+                                <span>Đã copy</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        ) : null}
+                      </div>
+
+                      {item.caption_final || item.source_text ? (
+                        <div className="max-h-72 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-[#2D2328]">
+                          {item.caption_final || item.source_text}
+                        </div>
+                      ) : (
+                        <p className="text-xs italic text-[#7A636E]">
+                          Chưa có caption. Bấm &ldquo;Sửa ở AI Studio&rdquo; để biên tập.
+                        </p>
+                      )}
+
+                      {item.caption_final && item.source_text ? (
+                        <div className="mt-2.5 border-t border-[#F5DDE5] pt-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleSourcePreview(key)}
+                            className="text-[11px] font-semibold text-[#7A636E] hover:text-[#B83B6E] hover:underline"
+                          >
+                            {showSource ? 'Ẩn nội dung nguồn gốc' : 'Xem nội dung nguồn gốc để đối chiếu'}
+                          </button>
+                          {showSource ? (
+                            <div className="mt-2 max-h-40 overflow-y-auto rounded-lg bg-[#FFF8FA] p-2.5 whitespace-pre-wrap text-[11px] leading-relaxed text-[#7A636E]">
+                              {item.source_text}
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {item.poster_brief ? (
+                      <div className="rounded-xl border border-[#F5DDE5] bg-[#FFFFFF] p-3.5 lg:col-span-5">
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2D2328]">
+                            <ImageIcon className="h-3.5 w-3.5 text-[#E87AA4]" />
+                            Brief thiết kế Poster
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyText(`brief-${key}`, item.poster_brief || '')}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2 py-0.5 text-[11px] font-semibold text-[#B83B6E] hover:bg-[#FCEAF0]"
+                          >
+                            {copiedKey === `brief-${key}` ? (
+                              <>
+                                <Check className="h-3 w-3 text-[#1E7A45]" />
+                                <span>Đã copy</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <div className="max-h-72 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-[#7A636E]">
+                          {item.poster_brief}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         ) : (
           <div className="mt-3 divide-y divide-[#F5DDE5]">
@@ -686,6 +1146,16 @@ export function ScheduleClient() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
+                      {/* Xem nhanh chi tiết khi đang ở chế độ Danh sách gọn */}
+                      <button
+                        type="button"
+                        onClick={() => setPreviewItem(item)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFFFFF] px-2.5 py-1.5 text-[11px] font-semibold text-[#2D2328] hover:bg-[#FCEAF0]"
+                      >
+                        <Eye className="h-3 w-3 text-[#E87AA4]" />
+                        <span>Xem</span>
+                      </button>
+
                       {/* Đăng lên Lịch */}
                       {item.status !== 'published' ? (
                         <button
@@ -708,9 +1178,9 @@ export function ScheduleClient() {
                       ) : null}
 
                       {/* Mở trong AI Studio */}
-                      {item.status === 'idea' || item.status === 'editing' ? (
+                      {item.status !== 'published' ? (
                         <Link
-                          href={`/ai-studio?contentId=${key}`}
+                          href={`/ai-studio?contentId=${encodeURIComponent(key)}`}
                           className="inline-flex items-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-[11px] font-semibold text-[#B83B6E] hover:bg-[#FCEAF0]"
                         >
                           <Sparkles className="h-3 w-3" />
@@ -819,6 +1289,148 @@ export function ScheduleClient() {
           </div>
         )}
       </div>
+
+      {/* Modal xem chi tiết đầy đủ khi bấm "Xem" ở chế độ Danh sách gọn */}
+      {previewItem ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2D2328]/45 p-4 backdrop-blur-[1px]"
+          onClick={() => setPreviewItem(null)}
+        >
+          <div
+            className="max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-[#F5DDE5] bg-[#FFFFFF] p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#F5DDE5] pb-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                      previewItem.type === 'story'
+                        ? 'bg-[#FCEAF0] text-[#B83B6E]'
+                        : 'bg-[#2D2328] text-white'
+                    }`}
+                  >
+                    {previewItem.type === 'story' ? 'Story' : 'Post'}
+                  </span>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                      STATUS_BADGE_CLASSES[previewItem.status]
+                    }`}
+                  >
+                    {STATUS_LABELS[previewItem.status]}
+                  </span>
+                  {previewItem.scheduled_date ? (
+                    <span className="text-xs font-medium text-[#7A636E]">
+                      {previewItem.scheduled_date}
+                      {previewItem.scheduled_slot ? ` · ${previewItem.scheduled_slot}` : ''}
+                    </span>
+                  ) : null}
+                </div>
+                <h2 className="text-base font-bold text-[#2D2328]">{previewItem.title}</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewItem(null)}
+                aria-label="Đóng xem chi tiết"
+                className="rounded-xl p-1.5 text-[#7A636E] hover:bg-[#FCEAF0]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <div className="rounded-2xl border border-[#F5DDE5] bg-[#FFF8FA] p-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#2D2328]">
+                    {previewItem.caption_final ? 'Caption hoàn chỉnh' : 'Nội dung nguồn'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopyText(
+                        'modal-cap',
+                        previewItem.caption_final || previewItem.source_text || ''
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#B83B6E] ring-1 ring-[#F5DDE5]"
+                  >
+                    {copiedKey === 'modal-cap' ? (
+                      <>
+                        <Check className="h-3 w-3 text-[#1E7A45]" />
+                        <span>Đã copy</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <div className="whitespace-pre-wrap text-sm leading-relaxed text-[#2D2328]">
+                  {previewItem.caption_final || previewItem.source_text || '(Chưa có nội dung)'}
+                </div>
+              </div>
+
+              {previewItem.poster_brief ? (
+                <div className="rounded-2xl border border-[#F5DDE5] bg-[#FFF8FA] p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#2D2328]">Brief thiết kế Poster</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyText('modal-brief', previewItem.poster_brief || '')
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#B83B6E] ring-1 ring-[#F5DDE5]"
+                    >
+                      {copiedKey === 'modal-brief' ? (
+                        <>
+                          <Check className="h-3 w-3 text-[#1E7A45]" />
+                          <span>Đã copy</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <div className="whitespace-pre-wrap text-xs leading-relaxed text-[#7A636E]">
+                    {previewItem.poster_brief}
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <div className="flex flex-wrap gap-3 text-xs text-[#7A636E]">
+                  {previewItem.contact_person ? (
+                    <span>Đầu mối: {previewItem.contact_person}</span>
+                  ) : null}
+                  {previewItem.cta_url ? (
+                    <a
+                      href={previewItem.cta_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#B83B6E] underline"
+                    >
+                      Link CTA
+                    </a>
+                  ) : null}
+                </div>
+
+                <Link
+                  href={`/ai-studio?contentId=${encodeURIComponent(String(previewItem.id))}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#E87AA4] px-4 py-2 text-xs font-semibold text-white hover:bg-[#D96592]"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Mở trong AI Studio</span>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

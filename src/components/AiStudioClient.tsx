@@ -178,7 +178,7 @@ export function AiStudioClient() {
       const data = (await res.json()) as { contents?: Content[] };
       if (Array.isArray(data.contents)) {
         const filtered = data.contents.filter(
-          (c) => c.status === 'editing' || c.status === 'idea'
+          (c) => c.status === 'editing' || c.status === 'idea' || c.status === 'design'
         );
         setResumableContents(filtered);
       }
