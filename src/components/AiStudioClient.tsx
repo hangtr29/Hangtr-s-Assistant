@@ -21,14 +21,12 @@ import {
   Loader2,
   Megaphone,
   MessageCircle,
-  Monitor,
   Plus,
   RefreshCw,
   RotateCcw,
   Save,
   Share2,
   SlidersHorizontal,
-  Smartphone,
   Sparkles,
   ThumbsUp,
   Upload,
@@ -66,7 +64,6 @@ interface AiOutput {
 
 type AspectRatio = '1:1' | '4:5' | '9:16' | '16:9';
 type PosterStyleMode = 'clean' | 'poster';
-type PreviewDevice = 'desktop' | 'mobile';
 type ExtraTab = 'poster' | 'story' | 'cta';
 
 interface GeneratedImageResult {
@@ -190,7 +187,6 @@ export function AiStudioClient() {
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   // Progressive disclosure UI states
-  const [previewDevice, setPreviewDevice] = useState<PreviewDevice>('desktop');
   const [sourcePanelOpen, setSourcePanelOpen] = useState(true);
   const [advancedFieldsOpen, setAdvancedFieldsOpen] = useState(false);
   const [aiImagePanelOpen, setAiImagePanelOpen] = useState(false);
@@ -1222,39 +1218,9 @@ export function AiStudioClient() {
               <h2 className="text-sm font-bold text-[#2D2328]">
                 {type === 'story' ? 'Xem trước Story Facebook' : 'Xem trước Bảng feed Facebook'}
               </h2>
-              <div className="inline-flex rounded-xl border border-[#F5DDE5] bg-[#FFFFFF] p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setPreviewDevice('desktop')}
-                  aria-label="Xem bản máy tính"
-                  className={`rounded-lg p-1.5 transition ${
-                    previewDevice === 'desktop'
-                      ? 'bg-[#FCEAF0] text-[#B83B6E]'
-                      : 'text-[#7A636E] hover:text-[#2D2328]'
-                  }`}
-                >
-                  <Monitor className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewDevice('mobile')}
-                  aria-label="Xem bản điện thoại"
-                  className={`rounded-lg p-1.5 transition ${
-                    previewDevice === 'mobile'
-                      ? 'bg-[#FCEAF0] text-[#B83B6E]'
-                      : 'text-[#7A636E] hover:text-[#2D2328]'
-                  }`}
-                >
-                  <Smartphone className="h-3.5 w-3.5" />
-                </button>
-              </div>
             </div>
 
-            <div
-              className={`mx-auto transition-all duration-200 ${
-                previewDevice === 'mobile' ? 'max-w-[330px]' : 'w-full'
-              }`}
-            >
+            <div className="mx-auto w-full">
               {type === 'story' ? (
                 <div className="relative mx-auto flex aspect-[9/16] max-h-[540px] w-full max-w-[305px] flex-col justify-between overflow-hidden rounded-3xl border border-[#F5DDE5] bg-[#1D2432] p-4 text-white shadow-md">
                   {activeMediaUrl ? (
