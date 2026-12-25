@@ -10,10 +10,11 @@ type PosterStyleMode = 'clean' | 'poster';
 const VALID_RATIOS: readonly AspectRatio[] = ['1:1', '4:5', '9:16', '16:9'] as const;
 
 const DEFAULT_GEMINI_IMAGE_MODELS = [
+  'gemini-3.1-flash-lite-image',
+  'gemini-nano-banana-2.1',
+  'gemini-nano-banana-3',
   'gemini-3.1-flash-image-preview',
-  'gemini-3.1-flash-image',
   'gemini-2.5-flash-image',
-  'gemini-3-pro-image-preview',
 ] as const;
 
 interface GenerateImageRequestBody {
@@ -137,7 +138,7 @@ export async function POST(request: NextRequest) {
     let usedModel = candidateModels[0];
     let lastError: unknown = null;
 
-    // 1. Thử các model Gemini native image generation
+    // Thử lần lượt các model tạo ảnh native của Gemini Developer API (AI Studio)
     for (const modelName of candidateModels) {
       let attempts = 0;
       const maxAttempts = 2;
@@ -150,7 +151,7 @@ export async function POST(request: NextRequest) {
             model: modelName,
             contents: prompt,
             config: {
-              responseModalities: ['IMAGE'],
+              responseModalities: ['TEXT', 'IMAGE'],
               imageConfig: {
                 aspectRatio,
               },
@@ -190,28 +191,6 @@ export async function POST(request: NextRequest) {
       }
 
       if (imageBase64) break;
-    }
-
-    // 2. Fallback cuối sang Imagen nếu Gemini image models không khả dụng
-    if (!imageBase64) {
-      try {
-        usedModel = 'imagen-4.0-generate-001';
-        const imagenRes = await ai.models.generateImages({
-          model: usedModel,
-          prompt,
-          config: {
-            numberOfImages: 1,
-            aspectRatio: aspectRatio === '4:5' ? '3:4' : aspectRatio,
-          },
-        });
-        const generated = imagenRes.generatedImages?.[0]?.image;
-        if (generated?.imageBytes) {
-          imageBase64 = generated.imageBytes;
-          imageMimeType = generated.mimeType || 'image/png';
-        }
-      } catch (imagenErr) {
-        lastError = imagenErr;
-      }
     }
 
     if (!imageBase64) {
