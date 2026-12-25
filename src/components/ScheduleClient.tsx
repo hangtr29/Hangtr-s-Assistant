@@ -188,7 +188,7 @@ export function ScheduleClient() {
         return;
       }
 
-      updateDraft({
+      const nextFilterPatch: Partial<ScheduleDraft> = {
         title: '',
         sourceText: '',
         sourceUrl: '',
@@ -197,7 +197,23 @@ export function ScheduleClient() {
         scheduledSlot: '',
         type: 'post',
         status: 'idea',
-      });
+      };
+
+      // Nếu bộ lọc đang ẩn đúng bài vừa tạo, tự động mở bộ lọc để người dùng thấy ngay bài mới lưu
+      if (filterType !== 'all' && filterType !== type) {
+        nextFilterPatch.filterType = 'all';
+      }
+      if (filterDate && scheduledDate !== filterDate) {
+        nextFilterPatch.filterDate = '';
+      }
+      if (
+        (filterStatus === 'active' && status === 'published') ||
+        (filterStatus !== 'all' && filterStatus !== 'active' && filterStatus !== status)
+      ) {
+        nextFilterPatch.filterStatus = status === 'published' ? 'all' : 'active';
+      }
+
+      updateDraft(nextFilterPatch);
       await fetchContents();
       setToast(data.warningMessage || 'Đã lưu vào Takenote / Lịch trên Neon.');
     } catch {
@@ -632,6 +648,29 @@ export function ScheduleClient() {
             ))}
           </div>
         </div>
+
+        {filteredContents.length < contents.length &&
+        (filterType !== 'all' || Boolean(filterDate)) ? (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <span>
+              Đang bật bộ lọc (
+              {[
+                filterType === 'story' ? 'Chỉ Story' : filterType === 'post' ? 'Chỉ Post' : '',
+                filterDate ? `Ngày ${filterDate}` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              ) — đang hiện <strong>{filteredContents.length}</strong>/{contents.length} bài.
+            </span>
+            <button
+              type="button"
+              onClick={() => updateDraft({ filterType: 'all', filterDate: '' })}
+              className="font-semibold text-[#B83B6E] underline"
+            >
+              Hiện tất cả
+            </button>
+          </div>
+        ) : null}
 
         {loading && contents.length === 0 ? (
           <div className="py-10 text-center text-xs text-[#7A636E]">
