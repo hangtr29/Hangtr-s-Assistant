@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI, Type } from '@google/genai';
 import { hasDatabaseUrl, sql, type ContentMethod, type ContentType } from '@/lib/db';
-import { BDU_ADMISSIONS_URL } from '@/lib/bdu-rules';
+import {
+  BDU_ADDRESS,
+  BDU_ADMISSIONS_URL,
+  BDU_LOGO_TAGLINE,
+  BDU_WEBSITE_URL,
+} from '@/lib/bdu-rules';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +28,10 @@ NGUYÊN TẮC BẮT BUỘC:
 
 BẮT BUỘC TRẢ VỀ ĐÚNG 1 ĐỐI TƯỢNG JSON HỢP LỆ (không thêm lời giải thích ngoài JSON) gồm đúng 4 key:
 1. "caption_final": Caption đăng Fanpage hoàn chỉnh — mở đầu rõ trọng tâm ngay 2 dòng đầu, bố cục thoáng, gạch đầu dòng rõ ràng, icon tiết chế, kết thúc bằng CTA phù hợp + 3–5 hashtag chuẩn BDU (ví dụ: #DaiHocBinhDuong #BDU #TuyenSinhBDU khi liên quan tuyển sinh).
-2. "poster_brief": Brief thiết kế Poster gửi bộ phận thiết kế — gồm Headline chính, Sub-headline, các ý nội dung bắt buộc trên poster, thông tin liên hệ/CTA, gợi ý bố cục & tông màu thương hiệu BDU.
+2. "poster_brief": Brief thiết kế Poster chuẩn nhận diện Fanpage BDU (tỉ lệ ưu tiên vuông 1:1) gồm đủ 3 tầng:
+   - Tầng Header (15% trên cùng): vị trí logo "${BDU_LOGO_TAGLINE}" (thanh trắng + gạch đứng đỏ với nền sáng, hoặc viên thuốc trắng với nền đậm; thêm logo Đoàn/Hội nếu là sự kiện SV).
+   - Tầng Trung tâm: Headline chính ngắn cực nổi bật, Sub-headline, các ý nội dung bắt buộc (gạch đầu dòng / thẻ bo góc), gợi ý 1 trong 5 phong cách BDU phù hợp nhất (Tuyển sinh xanh dương / Kỷ niệm-Explore đỏ đô / Thể thao-Đoàn Hội nền tối neon / Thông báo SV sáng 2D vui tươi / Tuyển dụng trắng-đỏ editorial).
+   - Tầng Footer (10% đáy ảnh): thanh địa chỉ chuẩn "${BDU_ADDRESS}", website (${BDU_ADMISSIONS_URL} cho tuyển sinh hoặc ${BDU_WEBSITE_URL} cho thông tin chung), Hotline/QR (nếu có trong nguồn) hoặc 1 dòng slogan.
 3. "story_text": Text ngắn gọn (2–4 dòng) đọc trong 3 giây cho Facebook Story, kèm lời kêu gọi bấm nút "Xem thêm".
 4. "cta_suggestion": 1 dòng ngắn gọn gợi ý nút hành động và đường dẫn đích (ưu tiên cta_url người dùng cung cấp, tiếp đến source_url bài gốc Khoa, hoặc ${BDU_ADMISSIONS_URL} nếu liên quan tuyển sinh).`;
 

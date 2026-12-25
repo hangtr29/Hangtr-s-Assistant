@@ -35,10 +35,14 @@ import type {
   StyleSample,
 } from '@/lib/db';
 import {
+  BDU_ADDRESS,
   BDU_ADMISSIONS_URL,
+  BDU_POSTER_PRESETS,
+  getBduPosterPreset,
   getTodayInVietnam,
   GOLDEN_SLOTS,
   STATUS_LABELS,
+  type PosterPresetId,
 } from '@/lib/bdu-rules';
 import { usePersistedDraft } from '@/lib/use-persisted-draft';
 
@@ -85,6 +89,7 @@ interface AiStudioDraft extends Record<string, unknown> {
   scheduledSlot: GoldenSlot | '';
   imageAspectRatio: AspectRatio;
   imageStyleMode: PosterStyleMode;
+  imagePreset: PosterPresetId;
   imageCustomPrompt: string;
 }
 
@@ -105,6 +110,7 @@ const INITIAL_DRAFT: AiStudioDraft = {
   scheduledSlot: '',
   imageAspectRatio: '1:1',
   imageStyleMode: 'clean',
+  imagePreset: 'admissions',
   imageCustomPrompt: '',
 };
 
@@ -140,8 +146,11 @@ export function AiStudioClient() {
     scheduledSlot,
     imageAspectRatio,
     imageStyleMode,
+    imagePreset,
     imageCustomPrompt,
   } = draft;
+
+  const activePreset = getBduPosterPreset(imagePreset);
 
   // Faculties & resumable contents from Neon
   const [faculties, setFaculties] = useState<Faculty[]>([]);
@@ -368,6 +377,7 @@ export function AiStudioClient() {
           custom_prompt: imageCustomPrompt.trim(),
           aspect_ratio: imageAspectRatio,
           style_mode: imageStyleMode,
+          preset: imagePreset,
         }),
       });
       const data = await res.json();
@@ -1025,6 +1035,33 @@ export function AiStudioClient() {
                 </div>
 
                 <div className="space-y-3">
+                  {/* Chọn 5 Preset phong cách chuẩn Fanpage BDU */}
+                  <div>
+                    <span className="mb-1.5 block text-[11px] font-semibold text-[#7A636E]">
+                      Phong cách chuẩn Fanpage BDU:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {BDU_POSTER_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => updateDraft({ imagePreset: preset.id })}
+                          className={`rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition ${
+                            imagePreset === preset.id
+                              ? 'border-[#E87AA4] bg-[#E87AA4] text-white shadow-sm'
+                              : 'border-[#F5DDE5] bg-[#FFF8FA] text-[#7A636E] hover:bg-[#FCEAF0] hover:text-[#2D2328]'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-[#7A636E]">
+                      {activePreset.paletteSummary} · Tự động chừa 15% trên ghép logo BDU &amp; 10%
+                      đáy ghép footer ({BDU_ADDRESS}).
+                    </p>
+                  </div>
+
                   {/* Chọn tỉ lệ & chế độ chữ */}
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="flex flex-wrap gap-1.5">

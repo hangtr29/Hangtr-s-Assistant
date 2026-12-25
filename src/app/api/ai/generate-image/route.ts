@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
+import { getBduPosterPreset, type PosterPresetId } from '@/lib/bdu-rules';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +22,7 @@ interface GenerateImageRequestBody {
   custom_prompt?: string;
   aspect_ratio?: AspectRatio;
   style_mode?: PosterStyleMode;
+  preset?: PosterPresetId;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -53,13 +55,18 @@ function buildImagePrompt(params: {
   customPrompt: string;
   aspectRatio: AspectRatio;
   styleMode: PosterStyleMode;
+  presetId?: PosterPresetId;
 }): string {
-  const { title, posterBrief, customPrompt, aspectRatio, styleMode } = params;
+  const { title, posterBrief, customPrompt, aspectRatio, styleMode, presetId } = params;
+  const preset = getBduPosterPreset(presetId);
 
   const textPolicy =
     styleMode === 'clean'
-      ? 'STRICT RULE: Do NOT render any text, letters, watermarks, or words on the image. Leave clean, balanced negative space (top or center-top area) so a designer can overlay the university logo and Vietnamese headline in Canva.'
-      : 'Include a clean, modern poster composition with minimal short headline area, polished graphic hierarchy, and professional university branding layout (avoid cluttered small paragraphs).';
+      ? 'STRICT RULE — NO TEXT OR LOGOS: Do NOT render ANY text, letters, numbers, university logos, crests, QR codes, or watermarks anywhere on the image. Keep the composition clean so a designer can overlay Vietnamese typography and official BDU assets in Canva.'
+      : 'STRICT RULE — NO FAKE LOGOS OR QR CODES: Do NOT generate any university seal/logo or QR code (they distort). Keep only minimal clean visual framing and balanced layout zones for typography.';
+
+  const safeZonePolicy =
+    'MANDATORY BDU SAFE ZONES: Keep the top 15% strip clean and uncluttered as a safe header zone (for overlaying the official Binh Duong University logo bar or white logo pill), and keep the bottom 10% strip clean as a safe footer zone (for overlaying the official address and website bar).';
 
   const coreContext = [
     title ? `Topic / Event Title: ${title}` : '',
@@ -69,9 +76,10 @@ function buildImagePrompt(params: {
     .filter(Boolean)
     .join('\n\n');
 
-  return `Create a high-quality, modern university social media visual for Binh Duong University (BDU) official Facebook Fanpage.
+  return `Create a high-quality social media visual for Binh Duong University (BDU) official Facebook Fanpage.
 Aspect ratio: ${aspectRatio}.
-Visual style: vibrant, youthful, trustworthy higher-education aesthetic, crisp lighting, harmonious color palette (academic royal blue, warm white, subtle coral/gold accents), modern graphic design suitable for university students and admissions.
+BDU Visual Style Preset (${preset.label}): ${preset.promptDirective}
+${safeZonePolicy}
 ${textPolicy}
 
 ${coreContext}`;
@@ -99,6 +107,7 @@ export async function POST(request: NextRequest) {
         ? body.aspect_ratio
         : '1:1';
     const styleMode: PosterStyleMode = body.style_mode === 'poster' ? 'poster' : 'clean';
+    const presetId = body.preset;
 
     if (!title && !posterBrief && !customPrompt) {
       return NextResponse.json(
@@ -113,6 +122,7 @@ export async function POST(request: NextRequest) {
       customPrompt,
       aspectRatio,
       styleMode,
+      presetId,
     });
 
     const envImageModel = process.env.GEMINI_IMAGE_MODEL?.trim();

@@ -6,6 +6,82 @@ export const MAX_DAILY_POSTS = 3;
 
 export const BDU_ADMISSIONS_URL = 'https://tuyensinh.bdu.edu.vn';
 
+export const BDU_WEBSITE_URL = 'https://www.bdu.edu.vn';
+
+export const BDU_ADDRESS = '504 Đại lộ Bình Dương, P. Phú Lợi, TP. Hồ Chí Minh';
+
+export const BDU_LOGO_TAGLINE = 'BINH DUONG UNIVERSITY — Vietnam, since 1997';
+
+export type PosterPresetId =
+  | 'admissions'
+  | 'commemorative'
+  | 'sports'
+  | 'student_notice'
+  | 'hiring';
+
+export interface BduPosterPreset {
+  id: PosterPresetId;
+  label: string;
+  paletteSummary: string;
+  headerRule: string;
+  footerRule: string;
+  promptDirective: string;
+}
+
+export const BDU_POSTER_PRESETS: readonly BduPosterPreset[] = [
+  {
+    id: 'admissions',
+    label: 'Tuyển sinh / Học thuật',
+    paletteSummary: 'Xanh dương đậm (#0B3B8C–#1D5FD1) · Header trắng gạch đỏ · Footer xanh lá',
+    headerRule: 'Thanh trắng trên cùng: logo BDU bên trái, tên Trường/Khoa + gạch đứng đỏ bên phải',
+    footerRule: `Hotline + QR đăng ký + thanh chân trang "${BDU_ADDRESS}" & "TUYENSINH.BDU.EDU.VN"`,
+    promptDirective:
+      'Academic & admissions theme: deep royal blue to vibrant cobalt blue gradient background (#0B3B8C to #1D5FD1), crisp subtle translucent glass card grid texture, professional modern university photography/illustration accent (clean, authoritative, trustworthy).',
+  },
+  {
+    id: 'commemorative',
+    label: 'Kỷ niệm / BDU Explore',
+    paletteSummary: 'Đỏ đô / Đỏ cờ (#9E0B0F–#C8102E) · Điểm nhấn vàng kim & trắng · Tối giản',
+    headerRule: 'Logo BDU đặt trong viên thuốc trắng góc trên hoặc căn giữa trên nền đỏ',
+    footerRule: '1 dòng trích dẫn / thông điệp ngắn căn giữa cuối ảnh',
+    promptDirective:
+      'Solemn commemorative & BDU Explore editorial theme: rich crimson/deep red background (#9E0B0F to #C8102E) with subtle radial sunburst rays or fine geometric pattern, refined gold and crisp white minimalist symbolic illustration (e.g., doves, golden star, clean silhouettes), dignified and uncluttered.',
+  },
+  {
+    id: 'sports',
+    label: 'Thể thao / Đoàn – Hội',
+    paletteSummary: 'Nền tối (#0D1B1E) hoặc sân cỏ xanh grain · Nhấn xanh neon / vàng rực',
+    headerRule: 'Viên thuốc trắng góc trên trái chứa cụm logo BDU + Đoàn Thanh niên + Hội Sinh viên',
+    footerRule: 'Dải chân trang tối màu ghi thời gian, địa điểm & slogan sự kiện',
+    promptDirective:
+      'High-energy university sports & youth union event theme: dynamic dark charcoal/deep forest green backdrop (#0D1B1E) or textured football pitch green with subtle retro grain, vibrant lime-neon (#B7F026) and bright gold accents, energetic athletic motion and bold modern poster composition.',
+  },
+  {
+    id: 'student_notice',
+    label: 'Thông báo SV',
+    paletteSummary: 'Nền trắng / kem sáng · Minh họa 2D vui tươi · Hộp thông tin bo tròn',
+    headerRule: 'Nền sáng thoáng trên cùng đặt logo BDU gọn gàng',
+    footerRule: 'Hộp thông tin bo tròn (Thời gian · Địa điểm) + dải lưu ý màu đỏ cam ở đáy',
+    promptDirective:
+      'Friendly campus life & student announcement theme: bright clean white and soft warm cream background (#FFFDF7), cheerful playful 2D flat/doodle campus illustrations with crisp dark outlines, upbeat pastel teal, orange, and magenta accents, airy and welcoming.',
+  },
+  {
+    id: 'hiring',
+    label: 'Tuyển dụng / Corporate',
+    paletteSummary: 'Trắng phối đỏ BDU & hồng phấn / xanh navy · Editorial hiện đại',
+    headerRule: 'Thanh trắng trên cùng: logo BDU bên trái, "TRƯỜNG ĐẠI HỌC BÌNH DƯƠNG" + gạch đứng đỏ bên phải',
+    footerRule: `Thông tin liên hệ nhân sự + thanh trắng đáy "${BDU_ADDRESS}" & "WWW.BDU.EDU.VN"`,
+    promptDirective:
+      'Modern corporate recruitment & university editorial theme: crisp white and soft blush pink geometric backdrop with bold diagonal BDU crimson red accent stripe, sleek top-down or editorial professional photography composition, navy blue and coral-red graphic accents, clean contemporary aesthetic.',
+  },
+] as const;
+
+export function getBduPosterPreset(id: string | undefined): BduPosterPreset {
+  return (
+    BDU_POSTER_PRESETS.find((p) => p.id === id) ?? BDU_POSTER_PRESETS[0]
+  );
+}
+
 export const VIETNAM_TIMEZONE = 'Asia/Ho_Chi_Minh';
 
 export const GOLDEN_SLOT_DESCRIPTIONS: Record<GoldenSlot, string> = {
