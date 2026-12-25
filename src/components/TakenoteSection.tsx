@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Check,
   Clock,
@@ -16,6 +17,7 @@ import {
   Trash2,
   User,
   X,
+  Zap,
 } from 'lucide-react';
 import type { Content, ContentStatus, ContentType, GoldenSlot } from '@/lib/db';
 import {
@@ -61,6 +63,7 @@ export function TakenoteSection({
   selectedDate,
   onRefresh,
 }: TakenoteSectionProps) {
+  const router = useRouter();
   // Form Takenote nhanh + bộ lọc trạng thái lưu tự động localStorage
   const {
     value: draft,
@@ -91,8 +94,7 @@ export function TakenoteSection({
   const [editUrl, setEditUrl] = useState('');
   const [editContact, setEditContact] = useState('');
 
-  async function handleCreateNote(e: React.FormEvent) {
-    e.preventDefault();
+  async function createNoteAndOptionallyEdit(openAiStudio: boolean) {
     if (!title.trim() || savingNew) return;
     setSavingNew(true);
     setErrorMsg(null);
@@ -105,11 +107,14 @@ export function TakenoteSection({
           title: title.trim(),
           type,
           method: 'event',
-          status,
+          status: openAiStudio ? 'editing' : status,
           source_text: sourceText.trim() || null,
           source_url: sourceUrl.trim() || null,
           contact_person: contactPerson.trim() || null,
-          scheduled_date: status === 'scheduled' || status === 'published' ? selectedDate : null,
+          scheduled_date:
+            !openAiStudio && (status === 'scheduled' || status === 'published')
+              ? selectedDate
+              : null,
         }),
       });
       const data = await res.json();
@@ -126,12 +131,23 @@ export function TakenoteSection({
         type: 'post',
         status: 'idea',
       });
-      await onRefresh(data.warningMessage || 'Đã lưu Takenote vào Neon.');
+
+      if (openAiStudio && data.content?.id != null) {
+        router.push(`/ai-studio?id=${encodeURIComponent(String(data.content.id))}`);
+        return;
+      }
+
+      await onRefresh(data.warningMessage || 'Đã lưu ý tưởng vào Neon.');
     } catch {
       setErrorMsg('Lỗi kết nối khi lưu Takenote.');
     } finally {
       setSavingNew(false);
     }
+  }
+
+  async function handleCreateNote(e: React.FormEvent) {
+    e.preventDefault();
+    await createNoteAndOptionallyEdit(false);
   }
 
   async function handlePatch(
@@ -346,7 +362,7 @@ export function TakenoteSection({
             />
           </div>
 
-          <div className="md:col-span-5">
+          <div className="md:col-span-4">
             <input
               type="url"
               value={sourceUrl}
@@ -356,7 +372,7 @@ export function TakenoteSection({
             />
           </div>
 
-          <div className="md:col-span-5">
+          <div className="md:col-span-4">
             <input
               type="text"
               value={contactPerson}
@@ -366,18 +382,27 @@ export function TakenoteSection({
             />
           </div>
 
-          <div className="md:col-span-2">
+          <div className="flex gap-1.5 md:col-span-4">
             <button
               type="submit"
               disabled={savingNew || !title.trim()}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#E87AA4] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#D96592] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-2 text-xs font-semibold text-[#2D2328] transition hover:bg-[#FCEAF0] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {savingNew ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Save className="h-3.5 w-3.5" />
+                <Save className="h-3.5 w-3.5 text-[#E87AA4]" />
               )}
-              <span>Lưu</span>
+              <span>Lưu ý tưởng</span>
+            </button>
+            <button
+              type="button"
+              disabled={savingNew || !title.trim()}
+              onClick={() => createNoteAndOptionallyEdit(true)}
+              className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#E87AA4] px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#D96592] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Zap className="h-3.5 w-3.5" />
+              <span>AI Biên tập ngay</span>
             </button>
           </div>
         </div>
@@ -636,13 +661,13 @@ export function TakenoteSection({
                     </select>
 
                     {/* Mở sửa tiếp ở AI Studio */}
-                    {item.status === 'idea' || item.status === 'editing' ? (
+                    {item.status !== 'published' ? (
                       <Link
-                        href={`/ai-studio?contentId=${key}`}
-                        title="Biên tập tiếp ở AI Studio"
-                        className="rounded-xl border border-[#F5DDE5] bg-[#FCEAF0]/70 p-1.5 text-[#B83B6E] transition hover:bg-[#FCEAF0]"
+                        href={`/ai-studio?id=${encodeURIComponent(key)}`}
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#F5C6D7] bg-[#FCEAF0] px-2.5 py-1.5 text-[11px] font-semibold text-[#B83B6E] transition hover:bg-[#F7DCE6]"
                       >
-                        <Sparkles className="h-3.5 w-3.5" />
+                        <Zap className="h-3 w-3" />
+                        <span>Biên tập ngay</span>
                       </Link>
                     ) : null}
 

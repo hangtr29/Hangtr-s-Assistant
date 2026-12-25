@@ -8,7 +8,7 @@ import {
   FolderKanban,
   RefreshCw,
 } from 'lucide-react';
-import type { GoldenSlot } from '@/lib/db';
+import type { Content, GoldenSlot } from '@/lib/db';
 import {
   getTodayInVietnam,
   isValidDateString,
@@ -23,6 +23,7 @@ import { GoldenSlotsGrid } from './GoldenSlotsGrid';
 import { TetCampaignCard } from './TetCampaignCard';
 import { TakenoteSection } from './TakenoteSection';
 import { QuickCreateModal } from './QuickCreateModal';
+import { PipelineStepper } from './PipelineStepper';
 
 interface DashboardClientProps {
   initialDate?: string;
@@ -98,6 +99,29 @@ export function DashboardClient({ initialDate }: DashboardClientProps) {
     setModalOpen(true);
   }
 
+  async function handleQuickAssignExisting(item: Content, slot: GoldenSlot) {
+    try {
+      const res = await fetch(`/api/contents/${String(item.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scheduled_date: selectedDate,
+          scheduled_slot: slot,
+          status: 'scheduled',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || 'Không thể gán bài vào khung giờ vàng.');
+        return;
+      }
+      await fetchDashboard(selectedDate);
+      setToast(`Đã gán bài "${item.title}" vào slot ${slot} (${selectedDate}).`);
+    } catch {
+      setError('Lỗi kết nối khi gán bài vào khung giờ.');
+    }
+  }
+
   return (
     <div className="space-y-5">
       {toast ? (
@@ -169,6 +193,8 @@ export function DashboardClient({ initialDate }: DashboardClientProps) {
             onQuickCreate={() => openQuickCreate('10:00')}
           />
 
+          <PipelineStepper counts={data.statusCounts} />
+
           <TetCampaignCard
             campaign={data.tetCampaign}
             onStatusUpdated={async (msg) => {
@@ -182,7 +208,11 @@ export function DashboardClient({ initialDate }: DashboardClientProps) {
 
           <GoldenSlotsGrid
             slots={data.goldenSlots}
+            availableItems={data.takenotes.filter(
+              (c) => c.status === 'idea' || c.status === 'editing' || c.status === 'design'
+            )}
             onAssignSlot={(slot) => openQuickCreate(slot)}
+            onQuickAssignExisting={handleQuickAssignExisting}
           />
 
           {/* Khu vực Takenote vận hành trực tiếp */}

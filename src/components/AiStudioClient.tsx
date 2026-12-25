@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
   ArrowRight,
@@ -11,16 +12,19 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Copy,
   Download,
   ExternalLink,
   FolderOpen,
   Globe,
   Image as ImageIcon,
+  Lightbulb,
   Link2,
   Loader2,
   Megaphone,
   MessageCircle,
+  Palette,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -52,6 +56,7 @@ import {
   type PosterPresetId,
 } from '@/lib/bdu-rules';
 import { usePersistedDraft } from '@/lib/use-persisted-draft';
+import { PipelineStepper } from './PipelineStepper';
 
 interface AiOutput {
   caption_final: string;
@@ -62,6 +67,15 @@ interface AiOutput {
   model: string;
 }
 
+interface AiIdeaItem {
+  title: string;
+  angle: string;
+  type: 'post' | 'story';
+  outline: string;
+}
+
+type OutputFormatMode = 'post' | 'story' | 'campaign';
+type PreviewTab = 'post' | 'story';
 type AspectRatio = '1:1' | '4:5' | '9:16' | '16:9';
 type PosterStyleMode = 'clean' | 'poster';
 type ExtraTab = 'poster' | 'story' | 'cta';
@@ -82,8 +96,9 @@ const ASPECT_RATIO_OPTIONS: Array<{ value: AspectRatio; label: string }> = [
 
 interface AiStudioDraft extends Record<string, unknown> {
   editingContentId: string | null;
+  editingOriginTitle: string | null;
   method: ContentMethod;
-  type: ContentType;
+  formatMode: OutputFormatMode;
   title: string;
   source_text: string;
   reference_caption: string;
@@ -103,8 +118,9 @@ interface AiStudioDraft extends Record<string, unknown> {
 
 const INITIAL_DRAFT: AiStudioDraft = {
   editingContentId: null,
+  editingOriginTitle: null,
   method: 'event',
-  type: 'post',
+  formatMode: 'post',
   title: '',
   source_text: '',
   reference_caption: '',
@@ -126,8 +142,6 @@ const STORAGE_KEY = 'hangtr_draft_ai_studio_v1';
 
 type CopyField = 'caption' | 'poster' | 'story' | 'cta';
 
-const SAVE_STATUS_OPTIONS: ContentStatus[] = ['idea', 'editing', 'design', 'scheduled'];
-
 function renderCaptionWithHashtags(text: string) {
   const parts = text.split(/(#[\p{L}\p{N}_]+)/gu);
   return parts.map((part, idx) =>
@@ -142,6 +156,7 @@ function renderCaptionWithHashtags(text: string) {
 }
 
 export function AiStudioClient() {
+  const router = useRouter();
   const {
     value: draft,
     updateDraft,
@@ -152,8 +167,9 @@ export function AiStudioClient() {
 
   const {
     editingContentId,
+    editingOriginTitle,
     method,
-    type,
+    formatMode,
     title,
     source_text: sourceText,
     reference_caption: referenceCaption,
@@ -171,13 +187,20 @@ export function AiStudioClient() {
     imageCustomPrompt,
   } = draft;
 
+  const effectiveType: ContentType = formatMode === 'story' ? 'story' : 'post';
   const activePreset = getBduPosterPreset(imagePreset);
 
-  // Faculties & resumable contents from DB
+  // Faculties & resumable contents from Neon
   const [faculties, setFaculties] = useState<Faculty[]>([]);
   const [loadingFaculties, setLoadingFaculties] = useState(false);
   const [resumableContents, setResumableContents] = useState<Content[]>([]);
   const [loadingContents, setLoadingContents] = useState(false);
+
+  // AI Idea Generator state
+  const [ideaPanelOpen, setIdeaPanelOpen] = useState(false);
+  const [ideaTopic, setIdeaTopic] = useState('');
+  const [generatingIdeas, setGeneratingIdeas] = useState(false);
+  const [ideas, setIdeas] = useState<AiIdeaItem[]>([]);
 
   // Generation & save state
   const [generating, setGenerating] = useState(false);
@@ -186,12 +209,19 @@ export function AiStudioClient() {
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
+  // Schedule Modal state ("Lưu & Gán Lịch")
+  const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  const [modalDate, setModalDate] = useState<string>(getTodayInVietnam());
+  const [modalSlot, setModalSlot] = useState<GoldenSlot>('10:00');
+  const [redirectAfterSchedule, setRedirectAfterSchedule] = useState<'stay' | 'dashboard' | 'schedule'>('dashboard');
+
   // Progressive disclosure UI states
   const [sourcePanelOpen, setSourcePanelOpen] = useState(true);
   const [advancedFieldsOpen, setAdvancedFieldsOpen] = useState(false);
   const [aiImagePanelOpen, setAiImagePanelOpen] = useState(false);
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [activeExtraTab, setActiveExtraTab] = useState<ExtraTab>('poster');
+  const [previewTab, setPreviewTab] = useState<PreviewTab>('post');
   const [expandPreviewCaption, setExpandPreviewCaption] = useState(false);
 
   // Image state (local upload or AI-generated)
@@ -200,6 +230,14 @@ export function AiStudioClient() {
   const [generatedImage, setGeneratedImage] = useState<GeneratedImageResult | null>(null);
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (formatMode === 'story') {
+      setPreviewTab('story');
+    } else if (formatMode === 'post') {
+      setPreviewTab('post');
+    }
+  }, [formatMode]);
 
   const loadResumableContents = useCallback(async () => {
     setLoadingContents(true);
@@ -249,8 +287,9 @@ export function AiStudioClient() {
       const hasExistingOutput = Boolean(item.caption_final || item.poster_brief);
       updateDraft({
         editingContentId: String(item.id),
+        editingOriginTitle: item.title,
         method: item.method,
-        type: item.type,
+        formatMode: item.type === 'story' ? 'story' : 'post',
         title: item.title,
         source_text: item.source_text ?? '',
         reference_caption: '',
@@ -275,18 +314,21 @@ export function AiStudioClient() {
       });
       setSourcePanelOpen(!hasExistingOutput);
       setErrorMsg(null);
-      setSavedNotice(`Đang mở bài "${item.title}" để chỉnh sửa tiếp.`);
+      setSavedNotice(`Đã chuyển ý tưởng "${item.title}" sang AI Studio.`);
     },
     [updateDraft]
   );
 
-  // Xử lý deep-link từ Sổ tay Khoa, Kho văn phong, Takenote & Lịch
+  // Seamless deep-linking qua URL Query Params (?id=, ?contentId=, ?method=faculty&faculty_id=&source_url=, ?style_sample_id=)
   useEffect(() => {
     if (!hydrated || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    const targetContentId = params.get('contentId');
+    const targetContentId = params.get('id') || params.get('contentId');
     const targetMethod = params.get('method');
     const targetFacultyId = params.get('faculty_id');
+    const targetSourceUrl = params.get('source_url');
+    const targetTitle = params.get('title');
+    const targetSourceText = params.get('source_text');
     const targetStyleSampleId = params.get('style_sample_id');
 
     if (targetContentId && resumableContents.length > 0) {
@@ -298,7 +340,7 @@ export function AiStudioClient() {
       return;
     }
 
-    if (targetMethod === 'faculty' || targetFacultyId) {
+    if (targetMethod === 'faculty' || targetFacultyId || targetSourceUrl || targetSourceText) {
       if (targetFacultyId && loadingFaculties) return;
       const fac = targetFacultyId
         ? faculties.find((f) => String(f.id) === targetFacultyId)
@@ -307,14 +349,22 @@ export function AiStudioClient() {
         ? [fac.contact_name, fac.contact_phone].filter(Boolean).join(' · ')
         : '';
       updateDraft({
-        method: 'faculty',
+        editingContentId: null,
+        editingOriginTitle: fac ? `Khai thác từ ${fac.name}` : null,
+        method: targetMethod === 'faculty' || targetFacultyId ? 'faculty' : 'event',
         faculty_id: targetFacultyId ?? '',
+        ...(targetTitle ? { title: targetTitle } : {}),
+        ...(targetSourceText ? { source_text: targetSourceText } : {}),
+        ...(targetSourceUrl ? { source_url: targetSourceUrl } : {}),
         ...(facContact ? { contact_person: facContact } : {}),
       });
       setSourcePanelOpen(true);
-      if (fac) {
-        setSavedNotice(`Đã chọn sẵn "Từ Fanpage Khoa" — ${fac.name}.`);
-      }
+      if (targetSourceUrl) setAdvancedFieldsOpen(true);
+      setSavedNotice(
+        fac
+          ? `Đã nạp nguồn khai thác từ ${fac.name} sang AI Studio.`
+          : 'Đã nạp dữ liệu nguồn sang AI Studio.'
+      );
       window.history.replaceState({}, '', '/ai-studio');
       return;
     }
@@ -374,11 +424,14 @@ export function AiStudioClient() {
     sourceUrl.trim() || contactPerson.trim() || ctaUrl.trim() || referenceCaption.trim()
   );
 
-  function handleSelectType(nextType: ContentType) {
+  function handleSelectFormatMode(nextMode: OutputFormatMode) {
     updateDraft({
-      type: nextType,
-      cta_url: nextType === 'story' && !ctaUrl.trim() ? BDU_ADMISSIONS_URL : ctaUrl,
-      imageAspectRatio: nextType === 'story' ? '9:16' : '1:1',
+      formatMode: nextMode,
+      cta_url:
+        (nextMode === 'story' || nextMode === 'campaign') && !ctaUrl.trim()
+          ? BDU_ADMISSIONS_URL
+          : ctaUrl,
+      imageAspectRatio: nextMode === 'story' ? '9:16' : '1:1',
     });
   }
 
@@ -434,6 +487,44 @@ export function AiStudioClient() {
     });
   }
 
+  async function handleGenerateIdeas(useTodayDefault = false) {
+    if (generatingIdeas) return;
+    setGeneratingIdeas(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/ai/ideas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: useTodayDefault ? '' : ideaTopic.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Không thể gợi ý ý tưởng bằng AI.');
+        return;
+      }
+      setIdeas(Array.isArray(data.ideas) ? (data.ideas as AiIdeaItem[]) : []);
+    } catch {
+      setErrorMsg('Lỗi kết nối khi gọi AI gợi ý ý tưởng.');
+    } finally {
+      setGeneratingIdeas(false);
+    }
+  }
+
+  function handlePickIdea(idea: AiIdeaItem) {
+    updateDraft({
+      editingContentId: null,
+      editingOriginTitle: `Ý tưởng AI: ${idea.title}`,
+      method: 'event',
+      formatMode: idea.type === 'story' ? 'story' : 'post',
+      title: idea.title,
+      source_text: `${idea.angle}\n\n${idea.outline}`,
+      saveStatus: 'idea',
+    });
+    setSourcePanelOpen(true);
+    setIdeaPanelOpen(false);
+    setSavedNotice(`Đã nạp ý tưởng "${idea.title}" — bấm "Biên tập bằng AI" để viết ngay.`);
+  }
+
   async function handleGenerate(e: React.FormEvent) {
     e.preventDefault();
     if (!sourceText.trim() && !title.trim()) {
@@ -451,7 +542,7 @@ export function AiStudioClient() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           method,
-          type,
+          type: effectiveType,
           title: title.trim(),
           source_text: sourceText.trim(),
           source_url: sourceUrl.trim() || null,
@@ -546,20 +637,27 @@ export function AiStudioClient() {
     }
   }
 
-  async function handleSaveToContents() {
-    if (saving) return;
+  async function persistContent(options: {
+    targetStatus: ContentStatus;
+    date?: string | null;
+    slot?: GoldenSlot | null;
+    redirectTo?: 'stay' | 'dashboard' | 'schedule';
+  }) {
+    if (saving) return false;
     const captionToSave = output?.caption_final?.trim() || '';
     if (!captionToSave && !title.trim() && !sourceText.trim()) {
       setErrorMsg('Vui lòng nhập nội dung hoặc biên tập bằng AI trước khi lưu.');
-      return;
+      return false;
     }
 
-    const finalStatus: ContentStatus =
-      scheduledDate && saveStatus === 'idea' ? 'scheduled' : saveStatus;
     const finalTitle =
       title.trim() ||
       captionToSave.split('\n')[0]?.replace(/[#*]/g, '').trim().slice(0, 120) ||
       'Nội dung từ AI Studio';
+
+    const finalDate = options.date !== undefined ? options.date : scheduledDate || null;
+    const finalSlot =
+      options.slot !== undefined ? options.slot : finalDate && scheduledSlot ? scheduledSlot : null;
 
     setSaving(true);
     setErrorMsg(null);
@@ -567,21 +665,21 @@ export function AiStudioClient() {
 
     const payload = {
       title: finalTitle,
-      type,
+      type: effectiveType,
       method,
       faculty_id: method === 'faculty' && facultyId ? facultyId : null,
       source_text: sourceText.trim() || null,
       source_url: sourceUrl.trim() || null,
       cta_url: ctaUrl.trim() || null,
       caption_final:
-        type === 'story' && output?.story_text
+        (formatMode === 'story' || formatMode === 'campaign') && output?.story_text
           ? `${captionToSave}\n\n[Story]\n${output.story_text}`.trim()
           : captionToSave || null,
       poster_brief: output?.poster_brief || null,
       contact_person: contactPerson.trim() || null,
-      status: finalStatus,
-      scheduled_date: scheduledDate || null,
-      scheduled_slot: scheduledDate && scheduledSlot ? scheduledSlot : null,
+      status: options.targetStatus,
+      scheduled_date: finalDate,
+      scheduled_slot: finalSlot,
     };
 
     try {
@@ -598,23 +696,47 @@ export function AiStudioClient() {
       const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data.error || 'Không thể lưu bài viết.');
-        return;
+        return false;
       }
 
       if (!isUpdating && data.content?.id != null) {
-        updateDraft({ editingContentId: String(data.content.id) });
+        updateDraft({
+          editingContentId: String(data.content.id),
+          editingOriginTitle: finalTitle,
+        });
       }
+
+      updateDraft({
+        saveStatus: options.targetStatus,
+        scheduledDate: finalDate ?? '',
+        scheduledSlot: finalSlot ?? '',
+      });
 
       await loadResumableContents();
 
-      setSavedNotice(
+      const successText =
         data.warningMessage ||
-          (isUpdating
-            ? `Đã lưu thay đổi cho "${finalTitle}" (${STATUS_LABELS[finalStatus]}).`
-            : `Đã lưu "${finalTitle}" (${STATUS_LABELS[finalStatus]}) vào hàng chờ.`)
-      );
+        (options.targetStatus === 'scheduled' && finalSlot
+          ? `Đã gán bài "${finalTitle}" vào slot ${finalSlot} (${finalDate}).`
+          : options.targetStatus === 'design'
+            ? `Đã chuyển "${finalTitle}" sang Chờ thiết kế Poster.`
+            : options.targetStatus === 'idea'
+              ? `Đã lưu nháp "${finalTitle}".`
+              : `Đã lưu "${finalTitle}" (${STATUS_LABELS[options.targetStatus]}).`);
+
+      setSavedNotice(successText);
+      setScheduleModalOpen(false);
+
+      if (options.redirectTo === 'dashboard') {
+        router.push('/');
+      } else if (options.redirectTo === 'schedule') {
+        router.push('/schedule');
+      }
+
+      return true;
     } catch {
       setErrorMsg('Lỗi kết nối khi lưu bài viết.');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -627,26 +749,23 @@ export function AiStudioClient() {
       ? `${previewLines.slice(0, 4).join('\n').slice(0, 210).trimEnd()}...`
       : liveCaption;
 
-  const primarySaveLabel = editingContentId
-    ? 'Lưu thay đổi'
-    : scheduledDate
-      ? 'Lưu lên Lịch'
-      : 'Lưu vào Hàng chờ';
-
   return (
     <div className="space-y-4">
-      {/* THANH ĐẦU TRANG GỌN: 1 hàng duy nhất, không hiện UUID hay thuật ngữ kỹ thuật */}
+      {/* Thanh tiến độ Pipeline 5 bước */}
+      <PipelineStepper activeStatus={saveStatus} />
+
+      {/* THANH ĐẦU TRANG GỌN */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] px-4 py-3 shadow-soft">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FCEAF0] text-[#E87AA4]">
             <Sparkles className="h-4 w-4" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-base font-bold text-[#2D2328]">AI Studio</h1>
-              {editingContentId ? (
-                <span className="rounded-full bg-[#FCEAF0] px-2 py-0.5 text-[10px] font-semibold text-[#B83B6E]">
-                  Đang sửa bài đã lưu
+              {editingOriginTitle ? (
+                <span className="max-w-[260px] truncate rounded-full bg-[#FCEAF0] px-2.5 py-0.5 text-[11px] font-semibold text-[#B83B6E]">
+                  Đang biên tập từ: {editingOriginTitle}
                 </span>
               ) : null}
               {output && output.styleSamplesUsed > 0 ? (
@@ -663,8 +782,21 @@ export function AiStudioClient() {
           </div>
         </div>
 
-        {/* Bộ điều khiển nhanh: Mở bài từ hàng chờ | Loại Post/Story | Bài mới */}
+        {/* Bộ điều khiển nhanh */}
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIdeaPanelOpen((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              ideaPanelOpen
+                ? 'border-[#E87AA4] bg-[#FCEAF0] text-[#B83B6E]'
+                : 'border-[#F5DDE5] bg-[#FFF8FA] text-[#2D2328] hover:bg-[#FCEAF0]'
+            }`}
+          >
+            <Lightbulb className="h-3.5 w-3.5 text-[#E87AA4]" />
+            <span>Gợi ý ý tưởng</span>
+          </button>
+
           <div className="flex items-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1">
             <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#E87AA4]" />
             <select
@@ -673,13 +805,13 @@ export function AiStudioClient() {
               onChange={(e) => {
                 const id = e.target.value;
                 if (!id) {
-                  updateDraft({ editingContentId: null });
+                  updateDraft({ editingContentId: null, editingOriginTitle: null });
                   return;
                 }
                 const found = resumableContents.find((c) => String(c.id) === id);
                 if (found) applyContentToDraft(found);
               }}
-              className="max-w-[190px] truncate bg-transparent text-xs font-medium text-[#2D2328] focus:outline-none"
+              className="max-w-[180px] truncate bg-transparent text-xs font-medium text-[#2D2328] focus:outline-none"
             >
               <option value="">
                 {loadingContents
@@ -704,24 +836,26 @@ export function AiStudioClient() {
           </div>
 
           <div className="inline-flex rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-0.5">
-            <button
-              type="button"
-              onClick={() => handleSelectType('post')}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                type === 'post' ? 'bg-[#E87AA4] text-white' : 'text-[#7A636E] hover:text-[#2D2328]'
-              }`}
-            >
-              Post
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectType('story')}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                type === 'story' ? 'bg-[#E87AA4] text-white' : 'text-[#7A636E] hover:text-[#2D2328]'
-              }`}
-            >
-              Story
-            </button>
+            {(
+              [
+                { id: 'post', label: 'Post' },
+                { id: 'story', label: 'Story' },
+                { id: 'campaign', label: 'Cả hai' },
+              ] as Array<{ id: OutputFormatMode; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleSelectFormatMode(opt.id)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                  formatMode === opt.id
+                    ? 'bg-[#E87AA4] text-white'
+                    : 'text-[#7A636E] hover:text-[#2D2328]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
 
           {hasAnyDraftContent ? (
@@ -736,6 +870,82 @@ export function AiStudioClient() {
           ) : null}
         </div>
       </div>
+
+      {/* 💡 GỢI Ý Ý TƯỞNG NHANH (AI Idea Generator) */}
+      {ideaPanelOpen ? (
+        <section className="space-y-3 rounded-2xl border border-[#F5C6D7] bg-gradient-to-r from-[#FCEAF0]/60 via-[#FFF8FA] to-[#FFFFFF] p-4 shadow-soft">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Lightbulb className="h-4 w-4 text-[#E87AA4]" />
+              <h2 className="text-sm font-bold text-[#2D2328]">Gợi ý ý tưởng nhanh bằng AI</h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIdeaPanelOpen(false)}
+              className="rounded-lg p-1 text-[#7A636E] hover:bg-[#FCEAF0]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              type="text"
+              value={ideaTopic}
+              onChange={(e) => setIdeaTopic(e.target.value)}
+              placeholder="Nhập chủ đề ngắn (VD: Tuyển sinh CLB, Lễ ra quân, Khen thưởng sinh viên)..."
+              className="flex-1 rounded-xl border border-[#F5DDE5] bg-white px-3.5 py-2 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={generatingIdeas}
+              onClick={() => handleGenerateIdeas(false)}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#E87AA4] px-4 py-2 text-xs font-semibold text-white hover:bg-[#D96592] disabled:opacity-60"
+            >
+              {generatingIdeas ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              <span>Gợi ý 3 góc bài</span>
+            </button>
+            <button
+              type="button"
+              disabled={generatingIdeas}
+              onClick={() => handleGenerateIdeas(true)}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#F5DDE5] bg-white px-3.5 py-2 text-xs font-semibold text-[#B83B6E] hover:bg-[#FCEAF0] disabled:opacity-60"
+            >
+              <span>Đề xuất hôm nay</span>
+            </button>
+          </div>
+
+          {ideas.length > 0 ? (
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+              {ideas.map((idea, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => handlePickIdea(idea)}
+                  className="flex flex-col justify-between rounded-xl border border-[#F5DDE5] bg-white p-3 text-left transition hover:border-[#E87AA4] hover:shadow-sm"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="rounded-md bg-[#FCEAF0] px-1.5 py-0.5 text-[10px] font-semibold text-[#B83B6E]">
+                        {idea.type === 'story' ? 'Story' : 'Post'}
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#E87AA4]">
+                        Chọn viết →
+                      </span>
+                    </div>
+                    <h3 className="mt-1.5 text-xs font-bold text-[#2D2328]">{idea.title}</h3>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#7A636E]">{idea.angle}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {/* Thông báo lỗi / thành công */}
       {errorMsg ? (
@@ -776,11 +986,11 @@ export function AiStudioClient() {
         </div>
       ) : null}
 
-      {/* BỐ CỤC 2 CỘT: Trái = 3 bước tự nhiên (Nguồn -> Văn bản -> Ảnh -> Lưu), Phải = Xem trước Facebook */}
+      {/* BỐ CỤC 2 CỘT LIỀN MẠCH */}
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
-        {/* CỘT TRÁI */}
+        {/* CỘT TRÁI: Nguồn + Văn bản + 3 nút hành động luồng */}
         <div className="space-y-4 xl:col-span-7">
-          {/* THẺ 1: Nguồn nội dung & Biên tập bằng AI */}
+          {/* THẺ 1: Nguồn nội dung & Biên tập AI */}
           <section className="overflow-hidden rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] shadow-soft">
             <button
               type="button"
@@ -808,7 +1018,6 @@ export function AiStudioClient() {
                 onSubmit={handleGenerate}
                 className="space-y-3 border-t border-[#F5DDE5] p-4"
               >
-                {/* Chọn phương thức gọn */}
                 <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-1">
                   <button
                     type="button"
@@ -893,7 +1102,6 @@ export function AiStudioClient() {
                   className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-xs leading-relaxed text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
                 />
 
-                {/* Tuỳ chọn nâng cao (ẩn gọn mặc định để form sạch mắt) */}
                 <div>
                   <button
                     type="button"
@@ -1018,11 +1226,10 @@ export function AiStudioClient() {
               rows={8}
               value={liveCaption}
               onChange={(e) => updateCaptionDirect(e.target.value)}
-              placeholder="Nội dung caption sau khi AI biên tập sẽ hiện ở đây (hoặc bạn có thể gõ trực tiếp — khung Xem trước Facebook bên phải sẽ cập nhật ngay)..."
+              placeholder="Nội dung caption sau khi AI biên tập sẽ hiện ở đây (hoặc gõ trực tiếp — khung Xem trước Facebook bên phải sẽ cập nhật ngay)..."
               className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-3 text-sm leading-relaxed text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
             />
 
-            {/* Thanh tab thu gọn cho Brief Poster / Text Story / Gợi ý CTA */}
             {output ? (
               <div className="mt-3 border-t border-[#F5DDE5] pt-3">
                 <button
@@ -1119,91 +1326,47 @@ export function AiStudioClient() {
             ) : null}
           </section>
 
-          {/* THANH LƯU & LÊN LỊCH: 1 dòng gọn rõ, 1 nút hành động chính duy nhất */}
-          <section className="rounded-2xl border border-[#F5DDE5] bg-[#FCEAF0]/45 p-4">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-end">
-              <div className="sm:col-span-3">
-                <label className="mb-1 block text-[11px] font-semibold text-[#2D2328]">
-                  Trạng thái
-                </label>
-                <select
-                  value={saveStatus}
-                  onChange={(e) => updateDraft({ saveStatus: e.target.value as ContentStatus })}
-                  className="w-full rounded-xl border border-[#F5DDE5] bg-white px-2.5 py-2 text-xs font-semibold text-[#2D2328]"
-                >
-                  {SAVE_STATUS_OPTIONS.map((st) => (
-                    <option key={st} value={st}>
-                      {STATUS_LABELS[st]}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          {/* 3 NÚT HÀNH ĐỘNG TRỰC QUAN THEO PIPELINE */}
+          <section className="rounded-2xl border border-[#F5DDE5] bg-[#FCEAF0]/45 p-3.5">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => persistContent({ targetStatus: 'idea' })}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#F5DDE5] bg-white px-3 py-2.5 text-xs font-semibold text-[#2D2328] transition hover:bg-[#FFF8FA] disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5 text-[#7A636E]" />
+                <span>Lưu nháp (Ý tưởng)</span>
+              </button>
 
-              <div className="sm:col-span-4">
-                <div className="mb-1 flex items-center justify-between">
-                  <label className="text-[11px] font-semibold text-[#2D2328]">
-                    Ngày đăng (tuỳ chọn)
-                  </label>
-                  {!scheduledDate ? (
-                    <button
-                      type="button"
-                      onClick={() => updateDraft({ scheduledDate: getTodayInVietnam() })}
-                      className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#B83B6E] hover:underline"
-                    >
-                      <Calendar className="h-3 w-3" />
-                      <span>Hôm nay</span>
-                    </button>
-                  ) : null}
-                </div>
-                <input
-                  type="date"
-                  value={scheduledDate}
-                  onChange={(e) => updateDraft({ scheduledDate: e.target.value })}
-                  className="w-full rounded-xl border border-[#F5DDE5] bg-white px-2.5 py-1.5 text-xs text-[#2D2328]"
-                />
-              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => persistContent({ targetStatus: 'design' })}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2D6FA] bg-[#F3EEFF] px-3 py-2.5 text-xs font-semibold text-[#6B46C1] transition hover:bg-[#E9E0FF] disabled:opacity-50"
+              >
+                <Palette className="h-3.5 w-3.5" />
+                <span>Gửi thiết kế Poster</span>
+              </button>
 
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-[11px] font-semibold text-[#2D2328]">
-                  Giờ vàng
-                </label>
-                <select
-                  value={scheduledSlot}
-                  disabled={!scheduledDate}
-                  onChange={(e) =>
-                    updateDraft({ scheduledSlot: e.target.value as GoldenSlot | '' })
-                  }
-                  className="w-full rounded-xl border border-[#F5DDE5] bg-white px-2 py-2 text-xs text-[#2D2328] disabled:opacity-50"
-                >
-                  <option value="">Để sau</option>
-                  {GOLDEN_SLOTS.map((slot) => (
-                    <option key={slot} value={slot}>
-                      {slot}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="sm:col-span-3">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={handleSaveToContents}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#E87AA4] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#D96592] disabled:opacity-50"
-                >
-                  {saving ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Save className="h-3.5 w-3.5" />
-                  )}
-                  <span>{primarySaveLabel}</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  setModalDate(scheduledDate || getTodayInVietnam());
+                  setModalSlot((scheduledSlot as GoldenSlot) || '10:00');
+                  setScheduleModalOpen(true);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#E87AA4] px-3 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#D96592] disabled:opacity-50"
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                <span>Lưu &amp; Gán Lịch</span>
+              </button>
             </div>
           </section>
         </div>
 
-        {/* CỘT PHẢI (Sticky): Xem trước trực tiếp trên Facebook + Tải/Tạo ảnh trực tiếp trong khung ảnh */}
+        {/* CỘT PHẢI (Sticky): Xem trước trực tiếp trên Facebook + Tab Post/Story + Tải/Tạo ảnh trực tiếp */}
         <aside className="xl:sticky xl:top-6 xl:col-span-5">
           <input
             ref={fileInputRef}
@@ -1214,14 +1377,39 @@ export function AiStudioClient() {
           />
 
           <div className="rounded-3xl border border-[#F5DDE5] bg-gradient-to-b from-[#FCEAF0]/40 via-[#FFF8FA] to-[#FFFFFF] p-4 shadow-soft">
-            <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-[#2D2328]">
-                {type === 'story' ? 'Xem trước Story Facebook' : 'Xem trước Bảng feed Facebook'}
+                {previewTab === 'story' ? 'Xem trước Story Facebook' : 'Xem trước Bảng feed Facebook'}
               </h2>
+
+              <div className="inline-flex rounded-xl border border-[#F5DDE5] bg-white p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setPreviewTab('post')}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                    previewTab === 'post'
+                      ? 'bg-[#FCEAF0] text-[#B83B6E]'
+                      : 'text-[#7A636E] hover:text-[#2D2328]'
+                  }`}
+                >
+                  Post
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewTab('story')}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                    previewTab === 'story'
+                      ? 'bg-[#FCEAF0] text-[#B83B6E]'
+                      : 'text-[#7A636E] hover:text-[#2D2328]'
+                  }`}
+                >
+                  Story
+                </button>
+              </div>
             </div>
 
             <div className="mx-auto w-full">
-              {type === 'story' ? (
+              {previewTab === 'story' ? (
                 <div className="relative mx-auto flex aspect-[9/16] max-h-[540px] w-full max-w-[305px] flex-col justify-between overflow-hidden rounded-3xl border border-[#F5DDE5] bg-[#1D2432] p-4 text-white shadow-md">
                   {activeMediaUrl ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -1359,7 +1547,6 @@ export function AiStudioClient() {
                           alt={title || 'Xem trước ảnh bài đăng BDU'}
                           className="max-h-[380px] w-full bg-[#FAF7F8] object-contain"
                         />
-                        {/* Thanh thao tác nổi gọn trên góc phải ảnh */}
                         <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded-xl bg-[#2D2328]/75 p-1 text-white backdrop-blur-sm">
                           <button
                             type="button"
@@ -1448,7 +1635,6 @@ export function AiStudioClient() {
               )}
             </div>
 
-            {/* Popover Tạo ảnh AI xổ gọn ngay dưới khung Xem trước khi bấm "Tạo ảnh bằng AI" */}
             {aiImagePanelOpen ? (
               <div className="mt-3 space-y-2.5 rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] p-3.5 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
@@ -1545,6 +1731,124 @@ export function AiStudioClient() {
           </div>
         </aside>
       </div>
+
+      {/* MODAL GÁN LỊCH & KHUNG GIỜ VÀNG */}
+      {scheduleModalOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2D2328]/45 p-4 backdrop-blur-[1px]"
+          onClick={() => setScheduleModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border border-[#F5DDE5] bg-[#FFFFFF] p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#F5DDE5] pb-3">
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-[#E87AA4]" />
+                <h3 className="text-sm font-bold text-[#2D2328]">Lưu &amp; Gán khung giờ vàng</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setScheduleModalOpen(false)}
+                className="rounded-lg p-1 text-[#7A636E] hover:bg-[#FCEAF0]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#2D2328]">
+                  Chọn ngày đăng
+                </label>
+                <input
+                  type="date"
+                  value={modalDate}
+                  onChange={(e) => setModalDate(e.target.value)}
+                  className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-2 text-sm text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[#2D2328]">
+                  Chọn khung giờ vàng BDU
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {GOLDEN_SLOTS.map((slot) => (
+                    <button
+                      key={slot}
+                      type="button"
+                      onClick={() => setModalSlot(slot)}
+                      className={`inline-flex items-center justify-center gap-1 rounded-xl border py-2 text-xs font-bold transition ${
+                        modalSlot === slot
+                          ? 'border-[#E87AA4] bg-[#E87AA4] text-white shadow-sm'
+                          : 'border-[#F5DDE5] bg-[#FFF8FA] text-[#2D2328] hover:bg-[#FCEAF0]'
+                      }`}
+                    >
+                      <Clock className="h-3 w-3" />
+                      <span>{slot}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[#2D2328]">
+                  Sau khi gán lịch
+                </label>
+                <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-1">
+                  {(
+                    [
+                      { id: 'dashboard', label: 'Về Dashboard' },
+                      { id: 'schedule', label: 'Sang Lịch' },
+                      { id: 'stay', label: 'Ở lại Studio' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setRedirectAfterSchedule(opt.id)}
+                      className={`rounded-lg py-1.5 text-[11px] font-semibold transition ${
+                        redirectAfterSchedule === opt.id
+                          ? 'bg-[#FCEAF0] text-[#B83B6E]'
+                          : 'text-[#7A636E]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-[#F5DDE5] pt-3">
+                <button
+                  type="button"
+                  onClick={() => setScheduleModalOpen(false)}
+                  className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-4 py-2 text-xs font-semibold text-[#7A636E]"
+                >
+                  Huỷ
+                </button>
+                <button
+                  type="button"
+                  disabled={saving || !modalDate}
+                  onClick={() =>
+                    persistContent({
+                      targetStatus: 'scheduled',
+                      date: modalDate,
+                      slot: modalSlot,
+                      redirectTo: redirectAfterSchedule,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#E87AA4] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#D96592] disabled:opacity-50"
+                >
+                  {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                  <span>Xác nhận gán {modalSlot}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

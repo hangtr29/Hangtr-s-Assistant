@@ -37,6 +37,7 @@ import {
   STATUS_ORDER,
 } from '@/lib/bdu-rules';
 import { usePersistedDraft } from '@/lib/use-persisted-draft';
+import { PipelineStepper } from './PipelineStepper';
 
 type StatusFilter = 'all' | 'active' | ContentStatus;
 type TypeFilter = 'all' | ContentType;
@@ -402,6 +403,15 @@ export function ScheduleClient() {
           <span>Làm mới</span>
         </button>
       </div>
+
+      {/* Thanh tiến độ Pipeline (bấm từng chặng để lọc nhanh) */}
+      <PipelineStepper
+        activeStatus={
+          filterStatus !== 'all' && filterStatus !== 'active' ? filterStatus : undefined
+        }
+        counts={queueCounts}
+        onSelectStage={(st) => updateDraft({ filterStatus: st })}
+      />
 
       {toast ? (
         <div
@@ -899,7 +909,7 @@ export function ScheduleClient() {
 
                       {item.status !== 'published' ? (
                         <Link
-                          href={`/ai-studio?contentId=${encodeURIComponent(key)}`}
+                          href={`/ai-studio?id=${encodeURIComponent(key)}`}
                           className="inline-flex items-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-[11px] font-semibold text-[#B83B6E] hover:bg-[#FCEAF0]"
                         >
                           <Sparkles className="h-3 w-3" />
@@ -1289,7 +1299,7 @@ export function ScheduleClient() {
                       {/* Mở trong AI Studio */}
                       {item.status !== 'published' ? (
                         <Link
-                          href={`/ai-studio?contentId=${encodeURIComponent(key)}`}
+                          href={`/ai-studio?id=${encodeURIComponent(key)}`}
                           className="inline-flex items-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-[11px] font-semibold text-[#B83B6E] hover:bg-[#FCEAF0]"
                         >
                           <Sparkles className="h-3 w-3" />
@@ -1529,7 +1539,7 @@ export function ScheduleClient() {
                 </div>
 
                 <Link
-                  href={`/ai-studio?contentId=${encodeURIComponent(String(previewItem.id))}`}
+                  href={`/ai-studio?id=${encodeURIComponent(String(previewItem.id))}`}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#E87AA4] px-4 py-2 text-xs font-semibold text-white hover:bg-[#D96592]"
                 >
                   <Sparkles className="h-3.5 w-3.5" />

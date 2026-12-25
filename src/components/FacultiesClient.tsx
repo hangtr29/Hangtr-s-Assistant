@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
+  ArrowRight,
   Building2,
   Check,
   CheckCircle2,
@@ -19,6 +21,7 @@ import {
   Trash2,
   User,
   X,
+  Zap,
 } from 'lucide-react';
 import type { Faculty } from '@/lib/db';
 import { usePersistedDraft } from '@/lib/use-persisted-draft';
@@ -71,6 +74,7 @@ function isCheckedToday(iso: string | null): boolean {
 }
 
 export function FacultiesClient() {
+  const router = useRouter();
   const {
     value: draft,
     updateDraft,
@@ -84,6 +88,12 @@ export function FacultiesClient() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Quick-extract form ("⚡ Khai thác tin mới") per faculty
+  const [extractingId, setExtractingId] = useState<string | null>(null);
+  const [extractTitle, setExtractTitle] = useState('');
+  const [extractUrl, setExtractUrl] = useState('');
+  const [extractText, setExtractText] = useState('');
 
   // Inline edit state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -240,6 +250,24 @@ export function FacultiesClient() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  function handleSendExtractToAi(fac: Faculty) {
+    fetch(`/api/faculties/${String(fac.id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ markChecked: true }),
+    }).catch(() => {});
+
+    const params = new URLSearchParams({
+      method: 'faculty',
+      faculty_id: String(fac.id),
+    });
+    if (extractUrl.trim()) params.set('source_url', extractUrl.trim());
+    if (extractTitle.trim()) params.set('title', extractTitle.trim());
+    if (extractText.trim()) params.set('source_text', extractText.trim());
+
+    router.push(`/ai-studio?${params.toString()}`);
   }
 
   return (
@@ -445,11 +473,11 @@ export function FacultiesClient() {
                 );
               }
 
+              const isExtracting = extractingId === key;
+
               return (
-                <div
-                  key={key}
-                  className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-                >
+                <div key={key} className="space-y-2.5 py-3.5">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-bold text-[#2D2328]">{fac.name}</h3>
@@ -497,12 +525,34 @@ export function FacultiesClient() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isExtracting) {
+                          setExtractingId(null);
+                        } else {
+                          setExtractingId(key);
+                          setExtractTitle('');
+                          setExtractUrl(fac.fanpage_url ?? '');
+                          setExtractText('');
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                        isExtracting
+                          ? 'border-[#E87AA4] bg-[#E87AA4] text-white'
+                          : 'border-[#F5C6D7] bg-[#FCEAF0] text-[#B83B6E] hover:bg-[#F7DCE6]'
+                      }`}
+                    >
+                      <Zap className="h-3 w-3" />
+                      <span>Khai thác tin mới</span>
+                    </button>
+
                     <Link
                       href={`/ai-studio?method=faculty&faculty_id=${encodeURIComponent(key)}`}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#F5C6D7] bg-[#FCEAF0] px-2.5 py-1.5 text-[11px] font-semibold text-[#B83B6E] hover:bg-[#F7DCE6]"
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-[11px] font-semibold text-[#7A636E] hover:bg-[#FCEAF0] hover:text-[#B83B6E]"
                     >
                       <Sparkles className="h-3 w-3" />
-                      <span>Lấy bài sang AI Studio</span>
+                      <span>AI Studio</span>
                     </Link>
 
                     <button
@@ -552,6 +602,53 @@ export function FacultiesClient() {
                       </button>
                     )}
                   </div>
+                </div>
+
+                {/* Form nhanh khai thác tin từ Khoa đẩy thẳng sang AI Studio */}
+                {isExtracting ? (
+                  <div className="space-y-2 rounded-xl border border-[#F5C6D7] bg-[#FFF8FA] p-3">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        value={extractTitle}
+                        onChange={(e) => setExtractTitle(e.target.value)}
+                        placeholder={`Tiêu đề tin nổi bật từ ${fac.name}...`}
+                        className="rounded-lg border border-[#F5DDE5] bg-white px-3 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:outline-none"
+                      />
+                      <input
+                        type="url"
+                        value={extractUrl}
+                        onChange={(e) => setExtractUrl(e.target.value)}
+                        placeholder="Link bài viết gốc từ Fanpage Khoa"
+                        className="rounded-lg border border-[#F5DDE5] bg-white px-3 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:outline-none"
+                      />
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={extractText}
+                      onChange={(e) => setExtractText(e.target.value)}
+                      placeholder="Dán tóm tắt hoặc toàn bộ nội dung bài hay từ Fanpage Khoa..."
+                      className="w-full rounded-lg border border-[#F5DDE5] bg-white px-3 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:outline-none"
+                    />
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setExtractingId(null)}
+                        className="rounded-lg border border-[#F5DDE5] bg-white px-3 py-1.5 text-xs font-semibold text-[#7A636E]"
+                      >
+                        Đóng
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSendExtractToAi(fac)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#E87AA4] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#D96592]"
+                      >
+                        <span>Đưa vào AI Studio</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
                 </div>
               );
             })}
