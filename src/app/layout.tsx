@@ -1,0 +1,38 @@
+import type { Metadata } from 'next';
+import { Be_Vietnam_Pro } from 'next/font/google';
+import './globals.css';
+import { Sidebar } from '@/components/Sidebar';
+
+const beVietnamPro = Be_Vietnam_Pro({
+  subsets: ['latin', 'vietnamese'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-be-vietnam',
+  display: 'swap',
+});
+
+export const metadata: Metadata = {
+  title: "Hangtr's Assistant — Quản lý Fanpage ĐH Bình Dương (BDU)",
+  description:
+    'Trợ lý quản lý nội dung, khung giờ vàng và lịch đăng Fanpage chính thức Trường Đại học Bình Dương (BDU).',
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="vi" className={beVietnamPro.variable}>
+      <body className="min-h-screen bg-[#FFF8FA] font-sans text-[#2D2328]">
+        <div className="flex min-h-screen flex-col lg:flex-row">
+          <Sidebar />
+          <main className="flex-1 lg:pl-64">
+            <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+              {children}
+            </div>
+          </main>
+        </div>
+      </body>
+    </html>
+  );
+}

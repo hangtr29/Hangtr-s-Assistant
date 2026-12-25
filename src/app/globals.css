@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-main: #fff8fa;
+  --bg-card: #ffffff;
+  --border-soft: #f5dde5;
+  --primary: #e87aa4;
+  --primary-hover: #d96592;
+  --soft-tint: #fceaf0;
+  --text-main: #2d2328;
+  --text-muted: #7a636e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: #fceaf0;
+  color: #2d2328;
+}
