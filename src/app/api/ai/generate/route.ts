@@ -5,6 +5,28 @@ import { BDU_ADMISSIONS_URL } from '@/lib/bdu-rules';
 
 export const dynamic = 'force-dynamic';
 
+const DEFAULT_GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3.8-flash',
+] as const;
+
+const BDU_SYSTEM_PROMPT = `Bạn là chuyên viên truyền thông phụ trách Fanpage chính thức của Trường Đại học Bình Dương (BDU).
+Nhiệm vụ của bạn là biên tập nội dung tiếng Việt tự nhiên, chuẩn mực, tinh gọn, cô đọng, thân thiện và phù hợp hình ảnh thương hiệu môi trường giáo dục đại học.
+
+NGUYÊN TẮC BẮT BUỘC:
+- TUYỆT ĐỐI KHÔNG bịa đặt mốc thời gian, địa điểm, số liệu, học bổng, học phí hay chính sách không có trong dữ liệu nguồn. Nếu thiếu thông tin quan trọng, đánh dấu gọn dạng [Cập nhật ...].
+- Học sát cách ngắt dòng, dùng icon tiết chế thanh lịch, nhịp điệu và giọng văn từ các BÀI MẪU VĂN PHONG BDU được cung cấp trong nội dung đầu vào (nếu có).
+- Phân biệt rõ 2 phương thức biên tập:
+  * method = "event" (Sự kiện / Thông báo chính thức): biên tập dựa trên văn bản thông báo/thông tin sự kiện từ đầu mối; nếu có reference_caption từ đầu mối thì tham chiếu format nhưng tinh gọn lại cho đúng chuẩn Fanpage BDU.
+  * method = "faculty" (Tổng hợp & khai thác từ Fanpage Khoa trực thuộc): đánh giá, chắt lọc thông tin nổi bật từ bài viết của Khoa để biên tập lại theo góc nhìn Fanpage chính thức của Trường ĐH Bình Dương, đồng thời tạo brief thiết kế poster đầy đủ thông tin và text Story dẫn về bài gốc hoặc trang tuyển sinh.
+
+BẮT BUỘC TRẢ VỀ ĐÚNG 1 ĐỐI TƯỢNG JSON HỢP LỆ (không thêm lời giải thích ngoài JSON) gồm đúng 4 key:
+1. "caption_final": Caption đăng Fanpage hoàn chỉnh — mở đầu rõ trọng tâm ngay 2 dòng đầu, bố cục thoáng, gạch đầu dòng rõ ràng, icon tiết chế, kết thúc bằng CTA phù hợp + 3–5 hashtag chuẩn BDU (ví dụ: #DaiHocBinhDuong #BDU #TuyenSinhBDU khi liên quan tuyển sinh).
+2. "poster_brief": Brief thiết kế Poster gửi bộ phận thiết kế — gồm Headline chính, Sub-headline, các ý nội dung bắt buộc trên poster, thông tin liên hệ/CTA, gợi ý bố cục & tông màu thương hiệu BDU.
+3. "story_text": Text ngắn gọn (2–4 dòng) đọc trong 3 giây cho Facebook Story, kèm lời kêu gọi bấm nút "Xem thêm".
+4. "cta_suggestion": 1 dòng ngắn gọn gợi ý nút hành động và đường dẫn đích (ưu tiên cta_url người dùng cung cấp, tiếp đến source_url bài gốc Khoa, hoặc ${BDU_ADMISSIONS_URL} nếu liên quan tuyển sinh).`;
+
 interface GenerateRequestBody {
   method?: ContentMethod;
   type?: ContentType;
@@ -35,8 +57,18 @@ interface StyleSampleRow {
 function extractJsonObject(rawText: string): Record<string, unknown> {
   const trimmed = rawText.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1].trim() : trimmed;
-  return JSON.parse(candidate) as Record<string, unknown>;
+  const candidate = (fenced ? fenced[1] : trimmed).trim();
+
+  try {
+    return JSON.parse(candidate) as Record<string, unknown>;
+  } catch {
+    const start = candidate.indexOf('{');
+    const end = candidate.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return JSON.parse(candidate.slice(start, end + 1)) as Record<string, unknown>;
+    }
+    throw new Error('Phản hồi từ AI không phải JSON hợp lệ.');
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -75,7 +107,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Lấy mẫu văn phong đang bật từ Neon làm few-shot context
+    // 1. Truy vấn tối đa 5 bài mẫu đang bật từ bảng style_samples trên Neon
     let styleSamples: StyleSampleRow[] = [];
     let facultyName: string | null = null;
 
@@ -107,64 +139,40 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const fewShotBlock =
+    const samplesBlock =
       styleSamples.length > 0
-        ? `\n\nCÁC BÀI MẪU VĂN PHONG CHUẨN CỦA FANPAGE BDU (hãy học cách ngắt dòng, dùng icon và giọng điệu tương tự):\n${styleSamples
+        ? styleSamples
             .map(
-              (sample, idx) =>
-                `--- Mẫu ${idx + 1}: ${sample.title} ---\n${sample.content}${
-                  sample.engagement_note ? `\n(Ghi chú hiệu quả: ${sample.engagement_note})` : ''
-                }`
+              (s, i) =>
+                `--- BÀI MẪU ${i + 1}: ${s.title}${s.engagement_note ? ` (${s.engagement_note})` : ''} ---\n${s.content}`
             )
-            .join('\n\n')}`
-        : '';
+            .join('\n\n')
+        : '(Chưa có bài mẫu nào đang bật — áp dụng giọng văn chuẩn BDU ở System Prompt.)';
 
-    const systemInstruction = `Bạn là chuyên viên truyền thông phụ trách Fanpage chính thức của Trường Đại học Bình Dương (BDU).
-Nhiệm vụ của bạn là biên tập nội dung tiếng Việt chuẩn mực, tinh gọn, cô đọng, thân thiện và phù hợp hình ảnh thương hiệu môi trường giáo dục đại học.
+    // 2. Ghép samplesBlock + dữ liệu đầu vào vào contents gửi cho Gemini
+    const userPrompt = `=== KHO BÀI MẪU VĂN PHONG BDU (FEW-SHOT) ===
+${samplesBlock}
 
-Nguyên tắc biên tập bắt buộc:
-1. Caption đăng Fanpage (caption_final):
-   - Mở đầu thu hút, rõ trọng tâm ngay 2 dòng đầu.
-   - Bố cục thoáng, gạch đầu dòng rõ ràng, chèn biểu tượng (icon) tiết chế, thanh lịch, phù hợp môi trường giáo dục (không lạm dụng emoji rườm rà).
-   - Không bịa đặt mốc thời gian, số liệu hay chính sách không có trong nội dung nguồn. Nếu thiếu thông tin quan trọng, đánh dấu gọn dạng [Cập nhật ...].
-   - Kết thúc bằng CTA phù hợp + 3-5 hashtag chuẩn BDU (ví dụ: #DaiHocBinhDuong #BDU #TuyenSinhBDU khi liên quan tuyển sinh).
-2. Brief thiết kế Poster (poster_brief):
-   - Liệt kê ngắn gọn để gửi bộ phận thiết kế: Headline chính, Sub-headline, các ý nội dung bắt buộc phải có trên poster, thông tin liên hệ/CTA, gợi ý bố cục & tông màu thương hiệu BDU.
-3. Text Story (story_text):
-   - Rất ngắn gọn (2-4 dòng), súc tích để đọc trong 3 giây trên Facebook Story, kèm lời kêu gọi bấm nút "Xem thêm".
-4. Gợi ý CTA (cta_suggestion):
-   - 1 dòng ngắn gọn gợi ý nút hành động và đường dẫn đích (ưu tiên link CTA người dùng cung cấp, link bài gốc Khoa, hoặc ${BDU_ADMISSIONS_URL} nếu liên quan tuyển sinh).${fewShotBlock}`;
+=== DỮ LIỆU ĐẦU VÀO CẦN BIÊN TẬP ===
+- method: ${method} (${method === 'faculty' ? 'Tổng hợp từ Fanpage Khoa trực thuộc' : 'Sự kiện / Thông báo chính thức'})
+- type: ${type} (${type === 'story' ? 'Tin (Story)' : 'Bài viết (Post)'})
+- title: ${title || '(Chưa có tiêu đề — hãy tự đề xuất tiêu đề gọn trong caption)'}
+${facultyName ? `- faculty_name: ${facultyName}\n` : ''}- contact_person: ${contactPerson || '(Không có)'}
+- source_url: ${sourceUrl || '(Không có)'}
+- cta_url: ${ctaUrl || '(Không có)'}
 
-    const methodInstruction =
-      method === 'faculty'
-        ? `PHƯƠNG THỨC 2 — TỔNG HỢP & KHAI THÁC TỪ FANPAGE KHOA TRỰC THUỘC${
-            facultyName ? ` (${facultyName})` : ''
-          }:
-Hãy đánh giá, tóm tắt thông tin từ bài viết của Khoa để biên tập lại theo góc nhìn Fanpage chính thức của Trường ĐH Bình Dương, đồng thời tạo brief thiết kế poster đầy đủ thông tin và text Story dẫn về bài gốc hoặc trang tuyển sinh.`
-        : `PHƯƠNG THỨC 1 — THEO SỰ KIỆN / THÔNG BÁO CHÍNH THỨC:
-Hãy biên tập dựa trên thông tin sự kiện/văn bản thông báo từ đầu mối. Nếu có caption tham khảo từ đầu mối, hãy tham chiếu format nhưng tinh gọn lại cho đúng chuẩn Fanpage BDU.`;
-
-    const userPrompt = `${methodInstruction}
-
-- Loại đầu ra ưu tiên: ${type === 'story' ? 'Tin (Story)' : 'Bài viết (Post)'}
-- Tiêu đề: ${title || '(Chưa có tiêu đề — hãy tự đề xuất tiêu đề gọn trong caption)'}
-${facultyName ? `- Khoa / Đơn vị: ${facultyName}\n` : ''}${
-      contactPerson ? `- Đầu mối cung cấp: ${contactPerson}\n` : ''
-    }${sourceUrl ? `- Link bài gốc / nguồn: ${sourceUrl}\n` : ''}${
-      ctaUrl ? `- Link CTA nút "Xem thêm": ${ctaUrl}\n` : ''
-    }
---- NỘI DUNG NGUỒN ---
+--- source_text ---
 ${sourceText || '(Chỉ có tiêu đề)'}
-${
-  referenceCaption
-    ? `\n--- CAPTION THAM KHẢO TỪ ĐẦU MỐI ---\n${referenceCaption}\n`
-    : ''
-}
-Hãy trả về đúng định dạng JSON với 4 trường: caption_final, poster_brief, story_text, cta_suggestion.`;
 
-    const candidateModels = process.env.GEMINI_MODEL?.trim()
-      ? [process.env.GEMINI_MODEL.trim()]
-      : ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash'];
+--- reference_caption ---
+${referenceCaption || '(Không có)'}
+
+Hãy biên tập và trả về đúng JSON gồm 4 key: caption_final, poster_brief, story_text, cta_suggestion.`;
+
+    const envModel = process.env.GEMINI_MODEL?.trim();
+    const candidateModels: string[] = envModel
+      ? [envModel, ...DEFAULT_GEMINI_MODELS.filter((m) => m !== envModel)]
+      : [...DEFAULT_GEMINI_MODELS];
 
     const ai = new GoogleGenAI({ apiKey });
 
@@ -179,7 +187,7 @@ Hãy trả về đúng định dạng JSON với 4 trường: caption_final, pos
           model: modelName,
           contents: userPrompt,
           config: {
-            systemInstruction,
+            systemInstruction: BDU_SYSTEM_PROMPT,
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -197,7 +205,11 @@ Hãy trả về đúng định dạng JSON với 4 trường: caption_final, pos
       } catch (err) {
         lastError = err;
         const msg = err instanceof Error ? err.message : String(err);
-        if (msg.includes('404') || msg.includes('NOT_FOUND') || msg.includes('no longer available')) {
+        if (
+          msg.includes('404') ||
+          msg.includes('NOT_FOUND') ||
+          msg.includes('no longer available')
+        ) {
           continue;
         }
         throw err;
