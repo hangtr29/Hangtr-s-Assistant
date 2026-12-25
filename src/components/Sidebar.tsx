@@ -11,7 +11,6 @@ import {
   BarChart3,
   Menu,
   X,
-  HeartHandshake,
 } from 'lucide-react';
 
 interface NavItem {
@@ -70,9 +69,12 @@ export function Sidebar() {
     <>
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#F5DDE5] bg-[#FFFFFF]/95 px-4 py-3 backdrop-blur lg:hidden">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FCEAF0] text-[#E87AA4] ring-1 ring-[#F5DDE5]">
-            <HeartHandshake className="h-4 w-4" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/bdu-logo.jpg"
+            alt="Logo Đại học Bình Dương"
+            className="h-8 w-8 rounded-full bg-white object-cover ring-1 ring-[#F5DDE5]"
+          />
           <span className="text-sm font-bold text-[#2D2328]">Hangtr&apos;s Assistant</span>
         </Link>
         <button
@@ -94,9 +96,12 @@ export function Sidebar() {
           <aside className="fixed inset-y-0 left-0 flex w-64 flex-col border-r border-[#F5DDE5] bg-[#FFFFFF] shadow-xl">
             <div className="flex items-center justify-between border-b border-[#F5DDE5] px-4 py-4">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FCEAF0] text-[#E87AA4]">
-                  <HeartHandshake className="h-4 w-4" />
-                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/bdu-logo.jpg"
+                  alt="Logo Đại học Bình Dương"
+                  className="h-8 w-8 rounded-full bg-white object-cover ring-1 ring-[#F5DDE5]"
+                />
                 <div>
                   <p className="text-sm font-bold text-[#2D2328]">Hangtr&apos;s Assistant</p>
                   <p className="text-[11px] text-[#7A636E]">Fanpage BDU</p>
@@ -120,9 +125,12 @@ export function Sidebar() {
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-20 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-[#F5DDE5] lg:bg-[#FFFFFF]">
         <div className="border-b border-[#F5DDE5] px-5 py-4">
           <Link href="/" className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FCEAF0] text-[#E87AA4] ring-1 ring-[#F5DDE5]">
-              <HeartHandshake className="h-5 w-5" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/bdu-logo.jpg"
+              alt="Logo Đại học Bình Dương"
+              className="h-9 w-9 rounded-full bg-white object-cover ring-1 ring-[#F5DDE5]"
+            />
             <div>
               <p className="text-sm font-bold leading-tight text-[#2D2328]">
                 Hangtr&apos;s Assistant

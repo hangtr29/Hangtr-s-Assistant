@@ -14,6 +14,9 @@ export const metadata: Metadata = {
   title: "Hangtr's Assistant — Quản lý Fanpage ĐH Bình Dương (BDU)",
   description:
     'Trợ lý quản lý nội dung, khung giờ vàng và lịch đăng Fanpage chính thức Trường Đại học Bình Dương (BDU).',
+  icons: {
+    icon: '/bdu-logo.jpg',
+  },
 };
 
 export default function RootLayout({

@@ -1427,9 +1427,12 @@ export function AiStudioClient() {
                   <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/75" />
 
                   <div className="relative z-10 flex items-center gap-2">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[10px] font-bold text-[#0B3B8C] ring-2 ring-[#E87AA4]">
-                      BDU
-                    </div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/bdu-logo.jpg"
+                      alt="Logo Đại học Bình Dương"
+                      className="h-8 w-8 shrink-0 rounded-full bg-white object-cover ring-2 ring-[#E87AA4]"
+                    />
                     <div>
                       <p className="text-xs font-bold leading-tight">Đại học Bình Dương</p>
                       <p className="text-[10px] text-white/80">
@@ -1457,9 +1460,12 @@ export function AiStudioClient() {
               ) : (
                 <div className="overflow-hidden rounded-2xl border border-[#E6DCE0] bg-[#FFFFFF] shadow-sm">
                   <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-2.5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0B3B8C] to-[#1D5FD1] text-[11px] font-bold text-white ring-2 ring-[#F5DDE5]">
-                      BDU
-                    </div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/bdu-logo.jpg"
+                      alt="Logo Đại học Bình Dương"
+                      className="h-9 w-9 shrink-0 rounded-full bg-white object-cover ring-2 ring-[#F5DDE5]"
+                    />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-[#1C1E21]">
                         Đại học Bình Dương
