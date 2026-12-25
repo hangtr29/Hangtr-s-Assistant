@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
+  Bell,
   Calendar,
   CalendarDays,
   Check,
@@ -32,12 +33,15 @@ import type { Content, ContentStatus, ContentType, GoldenSlot } from '@/lib/db';
 import {
   getTodayInVietnam,
   GOLDEN_SLOTS,
+  PRIORITY_BADGE_CLASSES,
+  PRIORITY_LABELS,
   STATUS_BADGE_CLASSES,
   STATUS_LABELS,
   STATUS_ORDER,
 } from '@/lib/bdu-rules';
 import { usePersistedDraft } from '@/lib/use-persisted-draft';
 import { PipelineStepper } from './PipelineStepper';
+import { emitRemindersUpdated, ReminderModal } from './ReminderModal';
 
 type StatusFilter = 'all' | 'active' | ContentStatus;
 type TypeFilter = 'all' | ContentType;
@@ -110,6 +114,7 @@ export function ScheduleClient() {
   const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
   const [expandedSourceIds, setExpandedSourceIds] = useState<Record<string, boolean>>({});
   const [previewItem, setPreviewItem] = useState<Content | null>(null);
+  const [reminderTarget, setReminderTarget] = useState<Content | null>(null);
 
   // Inline schedule picker ("Đăng lên Lịch")
   const [schedulingId, setSchedulingId] = useState<string | null>(null);
@@ -244,6 +249,7 @@ export function ScheduleClient() {
         return false;
       }
       await fetchContents();
+      emitRemindersUpdated();
       setToast(successMsg);
       return true;
     } catch {
@@ -838,6 +844,21 @@ export function ScheduleClient() {
                         >
                           {item.title}
                         </button>
+                        {item.priority && item.priority !== 'normal' ? (
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                              PRIORITY_BADGE_CLASSES[item.priority]
+                            }`}
+                          >
+                            {PRIORITY_LABELS[item.priority]}
+                          </span>
+                        ) : null}
+                        {item.reminder_at ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FCEAF0] px-2 py-0.5 text-[10px] font-semibold text-[#B83B6E]">
+                            <Bell className="h-2.5 w-2.5" />
+                            Nhắc hẹn
+                          </span>
+                        ) : null}
                         {item.scheduled_date ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF8FA] px-2 py-0.5 text-[11px] font-semibold text-[#B83B6E] ring-1 ring-[#F5C6D7]">
                             <Clock className="h-3 w-3 text-[#E87AA4]" />
@@ -938,6 +959,20 @@ export function ScheduleClient() {
                           </option>
                         ))}
                       </select>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setReminderTarget(item)}
+                        title="Đặt nhắc hẹn & ưu tiên"
+                        className={`rounded-xl border p-1.5 transition ${
+                          item.reminder_at || (item.priority && item.priority !== 'normal')
+                            ? 'border-[#F5C6D7] bg-[#FCEAF0] text-[#B83B6E]'
+                            : 'border-[#F5DDE5] bg-[#FFF8FA] text-[#7A636E] hover:bg-[#FCEAF0] hover:text-[#B83B6E]'
+                        }`}
+                      >
+                        <Bell className="h-3.5 w-3.5" />
+                      </button>
 
                       <button
                         type="button"
@@ -1333,6 +1368,20 @@ export function ScheduleClient() {
                       <button
                         type="button"
                         disabled={isBusy}
+                        onClick={() => setReminderTarget(item)}
+                        title="Đặt nhắc hẹn & ưu tiên"
+                        className={`rounded-xl border p-1.5 transition ${
+                          item.reminder_at || (item.priority && item.priority !== 'normal')
+                            ? 'border-[#F5C6D7] bg-[#FCEAF0] text-[#B83B6E]'
+                            : 'border-[#F5DDE5] bg-[#FFF8FA] text-[#7A636E] hover:bg-[#FCEAF0] hover:text-[#B83B6E]'
+                        }`}
+                      >
+                        <Bell className="h-3.5 w-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
                         onClick={() => startEdit(item)}
                         aria-label="Sửa"
                         className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-1.5 text-[#7A636E] hover:bg-[#FCEAF0] hover:text-[#2D2328]"
@@ -1550,6 +1599,15 @@ export function ScheduleClient() {
           </div>
         </div>
       ) : null}
+      <ReminderModal
+        open={Boolean(reminderTarget)}
+        content={reminderTarget}
+        onClose={() => setReminderTarget(null)}
+        onSaved={async (msg) => {
+          await fetchContents();
+          setToast(msg);
+        }}
+      />
     </div>
   );
 }

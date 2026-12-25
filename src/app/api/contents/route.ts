@@ -10,6 +10,7 @@ import {
 } from '@/lib/db';
 import {
   buildQuotaExceededMessage,
+  isValidContentPriority,
   isValidContentStatus,
   isValidDateString,
   isValidGoldenSlot,
@@ -36,6 +37,10 @@ function normalizeContentRow(row: Record<string, unknown>): Content {
     scheduled_slot: (row.scheduled_slot as GoldenSlot | null) ?? null,
     media_url: row.media_url != null ? String(row.media_url) : null,
     contact_person: row.contact_person != null ? String(row.contact_person) : null,
+    priority: isValidContentPriority(row.priority) ? row.priority : 'normal',
+    reminder_at: row.reminder_at ? new Date(String(row.reminder_at)).toISOString() : null,
+    deadline_at: row.deadline_at ? new Date(String(row.deadline_at)).toISOString() : null,
+    reminder_note: row.reminder_note != null ? String(row.reminder_note) : null,
     created_at: row.created_at ? new Date(String(row.created_at)).toISOString() : new Date().toISOString(),
   };
 }

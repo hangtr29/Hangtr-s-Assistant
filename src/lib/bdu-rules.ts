@@ -1,4 +1,10 @@
-import type { Content, ContentMethod, ContentStatus, GoldenSlot } from './db';
+import type {
+  Content,
+  ContentMethod,
+  ContentPriority,
+  ContentStatus,
+  GoldenSlot,
+} from './db';
 
 export const GOLDEN_SLOTS: readonly GoldenSlot[] = ['10:00', '14:00', '16:00', '19:00'] as const;
 
@@ -119,6 +125,53 @@ export const METHOD_LABELS: Record<ContentMethod, string> = {
   event: 'Sự kiện / Thông báo',
   faculty: 'Tổng hợp từ Khoa',
 };
+
+export const PRIORITY_ORDER: readonly ContentPriority[] = ['urgent', 'high', 'normal'] as const;
+
+export const PRIORITY_LABELS: Record<ContentPriority, string> = {
+  urgent: 'Hỏa tốc 🚨',
+  high: 'Cao 🔥',
+  normal: 'Thường',
+};
+
+export const PRIORITY_BADGE_CLASSES: Record<ContentPriority, string> = {
+  urgent: 'bg-red-50 text-red-700 border-red-200',
+  high: 'bg-amber-50 text-amber-800 border-amber-200',
+  normal: 'bg-[#F8F3F5] text-[#7A636E] border-[#EBDCE2]',
+};
+
+export function isValidContentPriority(value: unknown): value is ContentPriority {
+  return typeof value === 'string' && (PRIORITY_ORDER as readonly string[]).includes(value);
+}
+
+export type AlertKind = 'reminder_due' | 'overdue' | 'slot_upcoming' | 'high_priority';
+export type UrgencyTier = 'critical' | 'soon' | 'high';
+
+export interface ReminderAlertItem {
+  id: string;
+  kind: AlertKind;
+  contentId: string | null;
+  title: string;
+  message: string;
+  badge: string;
+  slot?: GoldenSlot | null;
+  priority?: ContentPriority;
+  canDismissOnDb: boolean;
+}
+
+export interface UrgentQueueItem {
+  content: Content;
+  tier: UrgencyTier;
+  countdownLabel: string;
+  reason: string;
+}
+
+export interface RemindersAlertsResponse {
+  alerts: ReminderAlertItem[];
+  urgentQueue: UrgentQueueItem[];
+  totalAlerts: number;
+  checkedAt: string;
+}
 
 export type QuotaLevel = 'ok' | 'warning' | 'exceeded';
 

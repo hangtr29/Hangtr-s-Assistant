@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Be_Vietnam_Pro } from 'next/font/google';
 import './globals.css';
 import { Sidebar } from '@/components/Sidebar';
+import { NotificationBell } from '@/components/NotificationBell';
 
 const beVietnamPro = Be_Vietnam_Pro({
   subsets: ['latin', 'vietnamese'],
@@ -30,7 +31,10 @@ export default function RootLayout({
         <div className="flex min-h-screen flex-col lg:flex-row">
           <Sidebar />
           <main className="flex-1 lg:pl-64">
-            <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+            <div className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 lg:px-8">
+              <div className="mb-4 flex items-center justify-end">
+                <NotificationBell />
+              </div>
               {children}
             </div>
           </main>

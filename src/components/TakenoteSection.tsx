@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  Bell,
   Check,
   Clock,
   ExternalLink,
@@ -22,6 +23,8 @@ import {
 import type { Content, ContentStatus, ContentType, GoldenSlot } from '@/lib/db';
 import {
   GOLDEN_SLOTS,
+  PRIORITY_BADGE_CLASSES,
+  PRIORITY_LABELS,
   STATUS_BADGE_CLASSES,
   STATUS_LABELS,
   STATUS_ORDER,
@@ -32,6 +35,7 @@ interface TakenoteSectionProps {
   items: Content[];
   selectedDate: string;
   onRefresh: (toastMessage?: string) => Promise<void> | void;
+  onOpenReminder?: (item: Content) => void;
 }
 
 type FilterMode = 'active' | 'all' | ContentStatus;
@@ -62,6 +66,7 @@ export function TakenoteSection({
   items,
   selectedDate,
   onRefresh,
+  onOpenReminder,
 }: TakenoteSectionProps) {
   const router = useRouter();
   // Form Takenote nhanh + bộ lọc trạng thái lưu tự động localStorage
@@ -573,6 +578,23 @@ export function TakenoteSection({
 
                       <h4 className="text-sm font-semibold text-[#2D2328]">{item.title}</h4>
 
+                      {item.priority && item.priority !== 'normal' ? (
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                            PRIORITY_BADGE_CLASSES[item.priority]
+                          }`}
+                        >
+                          {PRIORITY_LABELS[item.priority]}
+                        </span>
+                      ) : null}
+
+                      {item.reminder_at ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FCEAF0] px-2 py-0.5 text-[10px] font-semibold text-[#B83B6E]">
+                          <Bell className="h-2.5 w-2.5" />
+                          Có nhắc hẹn
+                        </span>
+                      ) : null}
+
                       {item.scheduled_date ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF8FA] px-2 py-0.5 text-[11px] font-medium text-[#7A636E] ring-1 ring-[#F5DDE5]">
                           <Clock className="h-3 w-3 text-[#E87AA4]" />
@@ -669,6 +691,23 @@ export function TakenoteSection({
                         <Zap className="h-3 w-3" />
                         <span>Biên tập ngay</span>
                       </Link>
+                    ) : null}
+
+                    {/* Đặt nhắc hẹn */}
+                    {onOpenReminder ? (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => onOpenReminder(item)}
+                        title="Đặt nhắc hẹn & ưu tiên"
+                        className={`rounded-xl border p-1.5 transition ${
+                          item.reminder_at || (item.priority && item.priority !== 'normal')
+                            ? 'border-[#F5C6D7] bg-[#FCEAF0] text-[#B83B6E]'
+                            : 'border-[#F5DDE5] bg-[#FFF8FA] text-[#7A636E] hover:bg-[#FCEAF0] hover:text-[#B83B6E]'
+                        }`}
+                      >
+                        <Bell className="h-3.5 w-3.5" />
+                      </button>
                     ) : null}
 
                     {/* Sửa */}

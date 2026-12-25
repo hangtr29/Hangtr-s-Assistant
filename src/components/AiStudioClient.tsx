@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
   ArrowRight,
+  Bell,
   Building2,
   Calendar,
   Check,
@@ -57,6 +58,7 @@ import {
 } from '@/lib/bdu-rules';
 import { usePersistedDraft } from '@/lib/use-persisted-draft';
 import { PipelineStepper } from './PipelineStepper';
+import { emitRemindersUpdated, ReminderModal } from './ReminderModal';
 
 interface AiOutput {
   caption_final: string;
@@ -214,6 +216,7 @@ export function AiStudioClient() {
   const [modalDate, setModalDate] = useState<string>(getTodayInVietnam());
   const [modalSlot, setModalSlot] = useState<GoldenSlot>('10:00');
   const [redirectAfterSchedule, setRedirectAfterSchedule] = useState<'stay' | 'dashboard' | 'schedule'>('dashboard');
+  const [reminderModalOpen, setReminderModalOpen] = useState(false);
 
   // Progressive disclosure UI states
   const [sourcePanelOpen, setSourcePanelOpen] = useState(true);
@@ -713,6 +716,7 @@ export function AiStudioClient() {
       });
 
       await loadResumableContents();
+      emitRemindersUpdated();
 
       const successText =
         data.warningMessage ||
@@ -784,6 +788,21 @@ export function AiStudioClient() {
 
         {/* Bộ điều khiển nhanh */}
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              if (!editingContentId) {
+                const ok = await persistContent({ targetStatus: saveStatus || 'idea' });
+                if (!ok) return;
+              }
+              setReminderModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-1.5 text-xs font-semibold text-[#2D2328] hover:bg-[#FCEAF0]"
+          >
+            <Bell className="h-3.5 w-3.5 text-[#E87AA4]" />
+            <span>Đặt nhắc hẹn</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setIdeaPanelOpen((prev) => !prev)}
@@ -1849,6 +1868,31 @@ export function AiStudioClient() {
           </div>
         </div>
       ) : null}
+      <ReminderModal
+        open={reminderModalOpen && Boolean(editingContentId)}
+        content={
+          editingContentId
+            ? (() => {
+                const matched = resumableContents.find(
+                  (c) => String(c.id) === editingContentId
+                );
+                return {
+                  id: editingContentId,
+                  title: title.trim() || matched?.title || 'Nội dung AI Studio',
+                  priority: matched?.priority ?? 'normal',
+                  reminder_at: matched?.reminder_at ?? null,
+                  deadline_at: matched?.deadline_at ?? null,
+                  reminder_note: matched?.reminder_note ?? null,
+                };
+              })()
+            : null
+        }
+        onClose={() => setReminderModalOpen(false)}
+        onSaved={async (msg) => {
+          await loadResumableContents();
+          setSavedNotice(msg);
+        }}
+      />
     </div>
   );
 }

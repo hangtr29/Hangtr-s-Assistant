@@ -5,6 +5,7 @@ export type EntityId = string | number;
 export type ContentType = 'post' | 'story';
 export type ContentMethod = 'event' | 'faculty';
 export type ContentStatus = 'idea' | 'editing' | 'design' | 'scheduled' | 'published';
+export type ContentPriority = 'urgent' | 'high' | 'normal';
 export type GoldenSlot = '10:00' | '14:00' | '16:00' | '19:00';
 
 export interface Faculty {
@@ -34,6 +35,10 @@ export interface Content {
   scheduled_slot: GoldenSlot | null;
   media_url: string | null;
   contact_person: string | null;
+  priority?: ContentPriority;
+  reminder_at?: string | null;
+  deadline_at?: string | null;
+  reminder_note?: string | null;
   created_at: string;
 }
 
@@ -98,3 +103,24 @@ export const sql: NeonQueryFunction<false, false> = new Proxy(sqlProxyTarget, {
     return typeof value === 'function' ? value.bind(client) : value;
   },
 });
+
+let reminderColumnsEnsured = false;
+
+/**
+ * Tự động bổ sung các cột ưu tiên & nhắc hẹn vào bảng contents trên Neon nếu chưa tồn tại.
+ */
+export async function ensureReminderColumns(): Promise<void> {
+  if (reminderColumnsEnsured || !hasDatabaseUrl()) return;
+  try {
+    await sql`
+      ALTER TABLE contents
+        ADD COLUMN IF NOT EXISTS priority VARCHAR(20) DEFAULT 'normal',
+        ADD COLUMN IF NOT EXISTS reminder_at TIMESTAMPTZ NULL,
+        ADD COLUMN IF NOT EXISTS deadline_at TIMESTAMPTZ NULL,
+        ADD COLUMN IF NOT EXISTS reminder_note TEXT NULL
+    `;
+    reminderColumnsEnsured = true;
+  } catch (err) {
+    console.warn('[ensureReminderColumns] Không thể tự động ALTER TABLE:', err);
+  }
+}

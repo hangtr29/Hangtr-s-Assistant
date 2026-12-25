@@ -24,6 +24,8 @@ import { TetCampaignCard } from './TetCampaignCard';
 import { TakenoteSection } from './TakenoteSection';
 import { QuickCreateModal } from './QuickCreateModal';
 import { PipelineStepper } from './PipelineStepper';
+import { UrgentQueueWidget } from './UrgentQueueWidget';
+import { emitRemindersUpdated, ReminderModal } from './ReminderModal';
 
 interface DashboardClientProps {
   initialDate?: string;
@@ -59,6 +61,7 @@ export function DashboardClient({ initialDate }: DashboardClientProps) {
   const [modalOpen, setModalOpen] = useState<boolean>(false);
   const [modalSlot, setModalSlot] = useState<GoldenSlot | null>('10:00');
   const [modalTitle, setModalTitle] = useState<string>('');
+  const [reminderTarget, setReminderTarget] = useState<Content | null>(null);
 
   const fetchDashboard = useCallback(async (dateToLoad: string) => {
     setLoading(true);
@@ -116,6 +119,7 @@ export function DashboardClient({ initialDate }: DashboardClientProps) {
         return;
       }
       await fetchDashboard(selectedDate);
+      emitRemindersUpdated();
       setToast(`Đã gán bài "${item.title}" vào slot ${slot} (${selectedDate}).`);
     } catch {
       setError('Lỗi kết nối khi gán bài vào khung giờ.');
@@ -195,6 +199,12 @@ export function DashboardClient({ initialDate }: DashboardClientProps) {
 
           <PipelineStepper counts={data.statusCounts} />
 
+          <UrgentQueueWidget
+            selectedDate={data.date}
+            onAssignSlot={handleQuickAssignExisting}
+            onEditReminder={(item) => setReminderTarget(item)}
+          />
+
           <TetCampaignCard
             campaign={data.tetCampaign}
             onStatusUpdated={async (msg) => {
@@ -219,8 +229,10 @@ export function DashboardClient({ initialDate }: DashboardClientProps) {
           <TakenoteSection
             items={data.takenotes}
             selectedDate={data.date}
+            onOpenReminder={(item) => setReminderTarget(item)}
             onRefresh={async (msg) => {
               await fetchDashboard(selectedDate);
+              emitRemindersUpdated();
               if (msg) setToast(msg);
             }}
           />
@@ -278,7 +290,18 @@ export function DashboardClient({ initialDate }: DashboardClientProps) {
             onClose={() => setModalOpen(false)}
             onCreated={async (msg) => {
               await fetchDashboard(selectedDate);
+              emitRemindersUpdated();
               if (msg) setToast(msg);
+            }}
+          />
+
+          <ReminderModal
+            open={Boolean(reminderTarget)}
+            content={reminderTarget}
+            onClose={() => setReminderTarget(null)}
+            onSaved={async (msg) => {
+              await fetchDashboard(selectedDate);
+              setToast(msg);
             }}
           />
         </>
