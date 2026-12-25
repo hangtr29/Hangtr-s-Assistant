@@ -162,27 +162,51 @@ ${
 }
 Hãy trả về đúng định dạng JSON với 4 trường: caption_final, poster_brief, story_text, cta_suggestion.`;
 
-    const modelName = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+    const candidateModels = process.env.GEMINI_MODEL?.trim()
+      ? [process.env.GEMINI_MODEL.trim()]
+      : ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash'];
+
     const ai = new GoogleGenAI({ apiKey });
 
-    const response = await ai.models.generateContent({
-      model: modelName,
-      contents: userPrompt,
-      config: {
-        systemInstruction,
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            caption_final: { type: Type.STRING },
-            poster_brief: { type: Type.STRING },
-            story_text: { type: Type.STRING },
-            cta_suggestion: { type: Type.STRING },
+    let response = null;
+    let usedModel = candidateModels[0];
+    let lastError: unknown = null;
+
+    for (const modelName of candidateModels) {
+      try {
+        usedModel = modelName;
+        response = await ai.models.generateContent({
+          model: modelName,
+          contents: userPrompt,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                caption_final: { type: Type.STRING },
+                poster_brief: { type: Type.STRING },
+                story_text: { type: Type.STRING },
+                cta_suggestion: { type: Type.STRING },
+              },
+              required: ['caption_final', 'poster_brief', 'story_text', 'cta_suggestion'],
+            },
           },
-          required: ['caption_final', 'poster_brief', 'story_text', 'cta_suggestion'],
-        },
-      },
-    });
+        });
+        break;
+      } catch (err) {
+        lastError = err;
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes('404') || msg.includes('NOT_FOUND') || msg.includes('no longer available')) {
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    if (!response) {
+      throw lastError ?? new Error('Không tìm thấy model Gemini khả dụng.');
+    }
 
     const rawText = response.text ?? '';
     if (!rawText) {
@@ -200,7 +224,7 @@ Hãy trả về đúng định dạng JSON với 4 trường: caption_final, pos
       story_text: String(parsed.story_text ?? '').trim(),
       cta_suggestion: String(parsed.cta_suggestion ?? '').trim(),
       styleSamplesUsed: styleSamples.length,
-      model: modelName,
+      model: usedModel,
     };
 
     return NextResponse.json(result);
