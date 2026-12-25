@@ -10,6 +10,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Download,
   ExternalLink,
   FileText,
   FolderOpen,
@@ -21,6 +22,7 @@ import {
   RotateCcw,
   Save,
   Sparkles,
+  Wand2,
   X,
 } from 'lucide-react';
 import type {
@@ -49,6 +51,23 @@ interface AiOutput {
   model: string;
 }
 
+type AspectRatio = '1:1' | '4:5' | '9:16' | '16:9';
+type PosterStyleMode = 'clean' | 'poster';
+
+interface GeneratedImageResult {
+  dataUrl: string;
+  mimeType: string;
+  model: string;
+  aspectRatio: AspectRatio;
+}
+
+const ASPECT_RATIO_OPTIONS: Array<{ value: AspectRatio; label: string }> = [
+  { value: '1:1', label: '1:1 Post vuông' },
+  { value: '4:5', label: '4:5 Post dọc' },
+  { value: '9:16', label: '9:16 Story' },
+  { value: '16:9', label: '16:9 Cover' },
+];
+
 interface AiStudioDraft extends Record<string, unknown> {
   editingContentId: string | null;
   method: ContentMethod;
@@ -64,6 +83,9 @@ interface AiStudioDraft extends Record<string, unknown> {
   saveStatus: ContentStatus;
   scheduledDate: string;
   scheduledSlot: GoldenSlot | '';
+  imageAspectRatio: AspectRatio;
+  imageStyleMode: PosterStyleMode;
+  imageCustomPrompt: string;
 }
 
 const INITIAL_DRAFT: AiStudioDraft = {
@@ -81,6 +103,9 @@ const INITIAL_DRAFT: AiStudioDraft = {
   saveStatus: 'editing',
   scheduledDate: '',
   scheduledSlot: '',
+  imageAspectRatio: '1:1',
+  imageStyleMode: 'clean',
+  imageCustomPrompt: '',
 };
 
 const STORAGE_KEY = 'hangtr_draft_ai_studio_v1';
@@ -113,6 +138,9 @@ export function AiStudioClient() {
     saveStatus,
     scheduledDate,
     scheduledSlot,
+    imageAspectRatio,
+    imageStyleMode,
+    imageCustomPrompt,
   } = draft;
 
   // Faculties & resumable contents from Neon
@@ -127,6 +155,11 @@ export function AiStudioClient() {
   const [copiedField, setCopiedField] = useState<CopyField | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  // Image generation state (không lưu base64 vào localStorage để tránh đầy bộ nhớ)
+  const [generatingImage, setGeneratingImage] = useState(false);
+  const [imageErrorMsg, setImageErrorMsg] = useState<string | null>(null);
+  const [generatedImage, setGeneratedImage] = useState<GeneratedImageResult | null>(null);
 
   const loadResumableContents = useCallback(async () => {
     setLoadingContents(true);
@@ -293,6 +326,7 @@ export function AiStudioClient() {
     updateDraft({
       type: nextType,
       cta_url: nextType === 'story' && !ctaUrl.trim() ? BDU_ADMISSIONS_URL : ctaUrl,
+      imageAspectRatio: nextType === 'story' ? '9:16' : '1:1',
     });
   }
 
@@ -310,6 +344,61 @@ export function AiStudioClient() {
     clearDraft();
     setErrorMsg(null);
     setSavedNotice(null);
+    setGeneratedImage(null);
+    setImageErrorMsg(null);
+  }
+
+  async function handleGenerateImage() {
+    const brief = output?.poster_brief?.trim() || '';
+    if (!brief && !title.trim() && !imageCustomPrompt.trim()) {
+      setImageErrorMsg('Vui lòng nhập tiêu đề, tạo Brief poster hoặc ghi mô tả ảnh.');
+      return;
+    }
+
+    setGeneratingImage(true);
+    setImageErrorMsg(null);
+
+    try {
+      const res = await fetch('/api/ai/generate-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title.trim(),
+          poster_brief: brief,
+          custom_prompt: imageCustomPrompt.trim(),
+          aspect_ratio: imageAspectRatio,
+          style_mode: imageStyleMode,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setImageErrorMsg(data.error || 'Không thể tạo ảnh bằng AI.');
+        return;
+      }
+      setGeneratedImage(data as GeneratedImageResult);
+    } catch {
+      setImageErrorMsg('Lỗi kết nối tới server tạo ảnh AI.');
+    } finally {
+      setGeneratingImage(false);
+    }
+  }
+
+  function handleDownloadImage() {
+    if (!generatedImage) return;
+    const ext = generatedImage.mimeType.includes('jpeg') ? 'jpg' : 'png';
+    const slug = (title.trim() || 'poster-bdu')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40);
+    const link = document.createElement('a');
+    link.href = generatedImage.dataUrl;
+    link.download = `bdu-${slug || 'poster'}-${generatedImage.aspectRatio.replace(':', 'x')}.${ext}`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   }
 
   async function handleGenerate(e: React.FormEvent) {
@@ -919,6 +1008,132 @@ export function AiStudioClient() {
                   }
                   className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-3 text-xs leading-relaxed text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
                 />
+              </div>
+
+              {/* 2b. Tạo ảnh Poster trực tiếp bằng AI */}
+              <div className="rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] p-4 shadow-soft">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Wand2 className="h-4 w-4 text-[#E87AA4]" />
+                    <h2 className="text-sm font-bold text-[#2D2328]">Tạo ảnh Poster bằng AI</h2>
+                  </div>
+                  {generatedImage ? (
+                    <span className="rounded-full bg-[#FCEAF0] px-2.5 py-0.5 text-[11px] font-medium text-[#B83B6E]">
+                      {generatedImage.aspectRatio} · {generatedImage.model}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="space-y-3">
+                  {/* Chọn tỉ lệ & chế độ chữ */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {ASPECT_RATIO_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => updateDraft({ imageAspectRatio: opt.value })}
+                          className={`rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition ${
+                            imageAspectRatio === opt.value
+                              ? 'border-[#E87AA4] bg-[#FCEAF0] text-[#B83B6E]'
+                              : 'border-[#F5DDE5] bg-[#FFF8FA] text-[#7A636E] hover:text-[#2D2328]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="ml-auto inline-flex rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => updateDraft({ imageStyleMode: 'clean' })}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                          imageStyleMode === 'clean'
+                            ? 'bg-[#E87AA4] text-white'
+                            : 'text-[#7A636E] hover:text-[#2D2328]'
+                        }`}
+                      >
+                        Nền sạch (ghép Canva)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateDraft({ imageStyleMode: 'poster' })}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                          imageStyleMode === 'poster'
+                            ? 'bg-[#E87AA4] text-white'
+                            : 'text-[#7A636E] hover:text-[#2D2328]'
+                        }`}
+                      >
+                        Bố cục Poster
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Ghi chú thêm cho ảnh + nút tạo */}
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="text"
+                      value={imageCustomPrompt}
+                      onChange={(e) => updateDraft({ imageCustomPrompt: e.target.value })}
+                      placeholder="Gợi ý thêm (tuỳ chọn): VD phong cách 3D tươi trẻ, tông xanh dương BDU, sinh viên năng động..."
+                      className="flex-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={generatingImage}
+                      onClick={handleGenerateImage}
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#E87AA4] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#D96592] disabled:opacity-60"
+                    >
+                      {generatingImage ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>Đang vẽ ảnh...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Wand2 className="h-3.5 w-3.5" />
+                          <span>{generatedImage ? 'Tạo ảnh khác' : 'Tạo ảnh Poster'}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {imageErrorMsg ? (
+                    <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span>{imageErrorMsg}</span>
+                    </div>
+                  ) : null}
+
+                  {generatingImage ? (
+                    <div className="flex h-64 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#F5DDE5] bg-[#FFF8FA] text-xs text-[#7A636E]">
+                      <Loader2 className="h-6 w-6 animate-spin text-[#E87AA4]" />
+                      <span>AI đang thiết kế ảnh poster theo brief BDU...</span>
+                    </div>
+                  ) : generatedImage ? (
+                    <div className="space-y-2.5">
+                      <div className="overflow-hidden rounded-2xl border border-[#F5DDE5] bg-[#FFF8FA] p-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={generatedImage.dataUrl}
+                          alt={title || 'Poster BDU tạo bởi AI'}
+                          className="mx-auto max-h-[420px] w-auto rounded-xl object-contain"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={handleDownloadImage}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5C6D7] bg-[#FCEAF0] px-3.5 py-1.5 text-xs font-semibold text-[#B83B6E] hover:bg-[#F7DCE6]"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>Tải ảnh về máy</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
               </div>
 
               {/* 3. Text Story + Gợi ý CTA */}
