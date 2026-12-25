@@ -8,6 +8,8 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Copy,
   ExternalLink,
@@ -104,6 +106,7 @@ export function ScheduleClient() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
   const [expandedSourceIds, setExpandedSourceIds] = useState<Record<string, boolean>>({});
   const [previewItem, setPreviewItem] = useState<Content | null>(null);
 
@@ -326,6 +329,25 @@ export function ScheduleClient() {
     }
   }
 
+  function toggleCardExpand(id: string) {
+    setExpandedCardIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  function toggleAllCards() {
+    const allExpanded =
+      filteredContents.length > 0 &&
+      filteredContents.every((c) => Boolean(expandedCardIds[String(c.id)]));
+    if (allExpanded) {
+      setExpandedCardIds({});
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const c of filteredContents) {
+        next[String(c.id)] = true;
+      }
+      setExpandedCardIds(next);
+    }
+  }
+
   function toggleSourcePreview(id: string) {
     setExpandedSourceIds((prev) => ({ ...prev, [id]: !prev[id] }));
   }
@@ -537,6 +559,26 @@ export function ScheduleClient() {
               </button>
             </div>
 
+            {viewMode === 'review' && filteredContents.length > 0 ? (
+              <button
+                type="button"
+                onClick={toggleAllCards}
+                className="inline-flex items-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-xs font-semibold text-[#7A636E] hover:bg-[#FCEAF0] hover:text-[#2D2328]"
+              >
+                {filteredContents.every((c) => Boolean(expandedCardIds[String(c.id)])) ? (
+                  <>
+                    <ChevronUp className="h-3.5 w-3.5" />
+                    <span>Thu gọn tất cả</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3.5 w-3.5" />
+                    <span>Mở tất cả</span>
+                  </>
+                )}
+              </button>
+            ) : null}
+
             <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-xs text-[#2D2328]">
               <Calendar className="h-3.5 w-3.5 text-[#E87AA4]" />
               <input
@@ -600,14 +642,15 @@ export function ScheduleClient() {
             Không có nội dung nào khớp bộ lọc hiện tại.
           </div>
         ) : viewMode === 'review' ? (
-          /* CHẾ ĐỘ REVIEW TỔNG HÀNG CHỜ: Hiển thị đầy đủ Caption + Brief Poster + Link CTA + Duyệt nhanh */
-          <div className="mt-4 space-y-4">
+          /* CHẾ ĐỘ REVIEW TỔNG HÀNG CHỜ (dạng Accordion thu gọn, bấm dropdown để xổ chi tiết) */
+          <div className="mt-3 space-y-2.5">
             {filteredContents.map((item, idx) => {
               const key = String(item.id);
               const isBusy = busyId === key;
               const isEditing = editingId === key;
               const isScheduling = schedulingId === key;
               const isStory = item.type === 'story';
+              const isExpanded = Boolean(expandedCardIds[key]);
               const showSource = Boolean(expandedSourceIds[key]);
 
               if (isEditing) {
@@ -707,10 +750,27 @@ export function ScheduleClient() {
                   key={key}
                   className="overflow-hidden rounded-2xl border border-[#F5DDE5] bg-[#FFF8FA]/45 shadow-sm"
                 >
-                  {/* Header thẻ review */}
-                  <div className="flex flex-col gap-2.5 border-b border-[#F5DDE5] bg-[#FFFFFF] px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+                  {/* Header thẻ review (bấm tiêu đề hoặc nút dropdown để xổ xuống) */}
+                  <div
+                    className={`flex flex-col gap-2.5 bg-[#FFFFFF] px-4 py-3 lg:flex-row lg:items-center lg:justify-between ${
+                      isExpanded || isScheduling ? 'border-b border-[#F5DDE5]' : ''
+                    }`}
+                  >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleCardExpand(key)}
+                          aria-expanded={isExpanded}
+                          aria-label={isExpanded ? 'Thu gọn chi tiết' : 'Mở xem chi tiết'}
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] text-[#B83B6E] transition hover:bg-[#FCEAF0]"
+                        >
+                          {isExpanded ? (
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          )}
+                        </button>
                         <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#FCEAF0] text-[11px] font-bold text-[#B83B6E]">
                           {idx + 1}
                         </span>
@@ -722,7 +782,13 @@ export function ScheduleClient() {
                           {isStory ? <Sparkles className="h-2.5 w-2.5" /> : <FileText className="h-2.5 w-2.5" />}
                           {isStory ? 'Story' : 'Post'}
                         </span>
-                        <h3 className="text-sm font-bold text-[#2D2328]">{item.title}</h3>
+                        <button
+                          type="button"
+                          onClick={() => toggleCardExpand(key)}
+                          className="text-left text-sm font-bold text-[#2D2328] hover:text-[#B83B6E]"
+                        >
+                          {item.title}
+                        </button>
                         {item.scheduled_date ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF8FA] px-2 py-0.5 text-[11px] font-semibold text-[#B83B6E] ring-1 ring-[#F5C6D7]">
                             <Clock className="h-3 w-3 text-[#E87AA4]" />
@@ -736,36 +802,38 @@ export function ScheduleClient() {
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#7A636E]">
-                        {item.contact_person ? (
-                          <span className="inline-flex items-center gap-1">
-                            <User className="h-3 w-3 text-[#E87AA4]" />
-                            {item.contact_person}
-                          </span>
-                        ) : null}
-                        {item.cta_url ? (
-                          <a
-                            href={item.cta_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-medium text-[#B83B6E] hover:underline"
-                          >
-                            <Link2 className="h-3 w-3" />
-                            <span>CTA: {item.cta_url}</span>
-                          </a>
-                        ) : null}
-                        {item.source_url ? (
-                          <a
-                            href={item.source_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-medium text-[#7A636E] hover:text-[#B83B6E] hover:underline"
-                          >
-                            <ExternalLink className="h-3 w-3" />
-                            <span>Link bài gốc</span>
-                          </a>
-                        ) : null}
-                      </div>
+                      {isExpanded ? (
+                        <div className="flex flex-wrap items-center gap-3 pl-8 text-[11px] text-[#7A636E]">
+                          {item.contact_person ? (
+                            <span className="inline-flex items-center gap-1">
+                              <User className="h-3 w-3 text-[#E87AA4]" />
+                              {item.contact_person}
+                            </span>
+                          ) : null}
+                          {item.cta_url ? (
+                            <a
+                              href={item.cta_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-medium text-[#B83B6E] hover:underline"
+                            >
+                              <Link2 className="h-3 w-3" />
+                              <span>CTA: {item.cta_url}</span>
+                            </a>
+                          ) : null}
+                          {item.source_url ? (
+                            <a
+                              href={item.source_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-medium text-[#7A636E] hover:text-[#B83B6E] hover:underline"
+                            >
+                              <ExternalLink className="h-3 w-3" />
+                              <span>Link bài gốc</span>
+                            </a>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </div>
 
                     {/* Thanh thao tác duyệt nhanh */}
@@ -895,7 +963,8 @@ export function ScheduleClient() {
                     </div>
                   ) : null}
 
-                  {/* Nội dung đầy đủ: Caption + Brief Poster */}
+                  {/* Nội dung đầy đủ: chỉ xổ xuống khi bấm dropdown */}
+                  {isExpanded ? (
                   <div className="grid grid-cols-1 gap-3 p-4 lg:grid-cols-12">
                     <div
                       className={`rounded-xl border border-[#F5DDE5] bg-[#FFFFFF] p-3.5 ${
@@ -992,6 +1061,7 @@ export function ScheduleClient() {
                       </div>
                     ) : null}
                   </div>
+                  ) : null}
                 </article>
               );
             })}
