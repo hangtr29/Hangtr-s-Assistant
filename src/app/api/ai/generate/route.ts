@@ -54,6 +54,29 @@ interface StyleSampleRow {
   engagement_note: string | null;
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isModelNotFoundError(msg: string): boolean {
+  return (
+    msg.includes('404') ||
+    msg.includes('NOT_FOUND') ||
+    msg.includes('no longer available')
+  );
+}
+
+function isTransientOverloadError(msg: string): boolean {
+  return (
+    msg.includes('503') ||
+    msg.includes('UNAVAILABLE') ||
+    msg.includes('high demand') ||
+    msg.includes('overloaded') ||
+    msg.includes('429') ||
+    msg.includes('RESOURCE_EXHAUSTED')
+  );
+}
+
 function extractJsonObject(rawText: string): Record<string, unknown> {
   const trimmed = rawText.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -181,42 +204,66 @@ Hãy biên tập và trả về đúng JSON gồm 4 key: caption_final, poster_b
     let lastError: unknown = null;
 
     for (const modelName of candidateModels) {
-      try {
-        usedModel = modelName;
-        response = await ai.models.generateContent({
-          model: modelName,
-          contents: userPrompt,
-          config: {
-            systemInstruction: BDU_SYSTEM_PROMPT,
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                caption_final: { type: Type.STRING },
-                poster_brief: { type: Type.STRING },
-                story_text: { type: Type.STRING },
-                cta_suggestion: { type: Type.STRING },
+      let attempts = 0;
+      const maxAttempts = 2;
+
+      while (attempts < maxAttempts) {
+        attempts += 1;
+        try {
+          usedModel = modelName;
+          response = await ai.models.generateContent({
+            model: modelName,
+            contents: userPrompt,
+            config: {
+              systemInstruction: BDU_SYSTEM_PROMPT,
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  caption_final: { type: Type.STRING },
+                  poster_brief: { type: Type.STRING },
+                  story_text: { type: Type.STRING },
+                  cta_suggestion: { type: Type.STRING },
+                },
+                required: ['caption_final', 'poster_brief', 'story_text', 'cta_suggestion'],
               },
-              required: ['caption_final', 'poster_brief', 'story_text', 'cta_suggestion'],
             },
-          },
-        });
-        break;
-      } catch (err) {
-        lastError = err;
-        const msg = err instanceof Error ? err.message : String(err);
-        if (
-          msg.includes('404') ||
-          msg.includes('NOT_FOUND') ||
-          msg.includes('no longer available')
-        ) {
-          continue;
+          });
+          break;
+        } catch (err) {
+          lastError = err;
+          const msg = err instanceof Error ? err.message : String(err);
+
+          if (isModelNotFoundError(msg)) {
+            break; // Chuyển ngay sang model dự phòng tiếp theo
+          }
+
+          if (isTransientOverloadError(msg)) {
+            if (attempts < maxAttempts) {
+              await sleep(700);
+              continue; // Thử lại 1 lần rồi mới chuyển model dự phòng
+            }
+            break; // Chuyển sang model dự phòng tiếp theo
+          }
+
+          throw err;
         }
-        throw err;
       }
+
+      if (response) break;
     }
 
     if (!response) {
+      const lastMsg = lastError instanceof Error ? lastError.message : String(lastError ?? '');
+      if (isTransientOverloadError(lastMsg)) {
+        return NextResponse.json(
+          {
+            error:
+              'Máy chủ Gemini đang quá tải tạm thời (503). Đã tự động thử lại các model dự phòng nhưng vẫn bận — vui lòng bấm "Biên tập bằng AI" lại sau vài giây.',
+          },
+          { status: 503 }
+        );
+      }
       throw lastError ?? new Error('Không tìm thấy model Gemini khả dụng.');
     }
 
