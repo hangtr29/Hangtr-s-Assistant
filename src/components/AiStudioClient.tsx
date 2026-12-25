@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -12,14 +12,19 @@ import {
   Copy,
   ExternalLink,
   FileText,
+  FolderOpen,
   Image as ImageIcon,
   Link2,
   Loader2,
   Megaphone,
+  RefreshCw,
+  RotateCcw,
   Save,
   Sparkles,
+  X,
 } from 'lucide-react';
 import type {
+  Content,
   ContentMethod,
   ContentStatus,
   ContentType,
@@ -32,6 +37,7 @@ import {
   GOLDEN_SLOTS,
   STATUS_LABELS,
 } from '@/lib/bdu-rules';
+import { usePersistedDraft } from '@/lib/use-persisted-draft';
 
 interface AiOutput {
   caption_final: string;
@@ -42,38 +48,103 @@ interface AiOutput {
   model: string;
 }
 
+interface AiStudioDraft extends Record<string, unknown> {
+  editingContentId: string | null;
+  method: ContentMethod;
+  type: ContentType;
+  title: string;
+  source_text: string;
+  reference_caption: string;
+  source_url: string;
+  cta_url: string;
+  faculty_id: string;
+  contact_person: string;
+  output: AiOutput | null;
+  saveStatus: ContentStatus;
+  scheduledDate: string;
+  scheduledSlot: GoldenSlot | '';
+}
+
+const INITIAL_DRAFT: AiStudioDraft = {
+  editingContentId: null,
+  method: 'event',
+  type: 'post',
+  title: '',
+  source_text: '',
+  reference_caption: '',
+  source_url: '',
+  cta_url: '',
+  faculty_id: '',
+  contact_person: '',
+  output: null,
+  saveStatus: 'editing',
+  scheduledDate: '',
+  scheduledSlot: '',
+};
+
+const STORAGE_KEY = 'hangtr_draft_ai_studio_v1';
+
 type CopyField = 'caption' | 'poster' | 'story' | 'cta';
 
 const SAVE_STATUS_OPTIONS: ContentStatus[] = ['editing', 'design', 'idea', 'scheduled'];
 
 export function AiStudioClient() {
-  // Input state
-  const [method, setMethod] = useState<ContentMethod>('event');
-  const [type, setType] = useState<ContentType>('post');
-  const [title, setTitle] = useState('');
-  const [sourceText, setSourceText] = useState('');
-  const [referenceCaption, setReferenceCaption] = useState('');
-  const [sourceUrl, setSourceUrl] = useState('');
-  const [ctaUrl, setCtaUrl] = useState('');
-  const [facultyId, setFacultyId] = useState<string>('');
-  const [contactPerson, setContactPerson] = useState('');
+  const {
+    value: draft,
+    updateDraft,
+    clearDraft,
+    hydrated,
+    lastSavedAt,
+  } = usePersistedDraft<AiStudioDraft>(STORAGE_KEY, INITIAL_DRAFT, { debounceMs: 300 });
 
-  // Faculties list from Neon
+  const {
+    editingContentId,
+    method,
+    type,
+    title,
+    source_text: sourceText,
+    reference_caption: referenceCaption,
+    source_url: sourceUrl,
+    cta_url: ctaUrl,
+    faculty_id: facultyId,
+    contact_person: contactPerson,
+    output,
+    saveStatus,
+    scheduledDate,
+    scheduledSlot,
+  } = draft;
+
+  // Faculties & resumable contents from Neon
   const [faculties, setFaculties] = useState<Faculty[]>([]);
   const [loadingFaculties, setLoadingFaculties] = useState(false);
+  const [resumableContents, setResumableContents] = useState<Content[]>([]);
+  const [loadingContents, setLoadingContents] = useState(false);
 
-  // Generation state
+  // Generation & save state
   const [generating, setGenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [output, setOutput] = useState<AiOutput | null>(null);
   const [copiedField, setCopiedField] = useState<CopyField | null>(null);
-
-  // Save state
-  const [saveStatus, setSaveStatus] = useState<ContentStatus>('editing');
-  const [scheduledDate, setScheduledDate] = useState('');
-  const [scheduledSlot, setScheduledSlot] = useState<GoldenSlot | ''>('');
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const loadResumableContents = useCallback(async () => {
+    setLoadingContents(true);
+    try {
+      const res = await fetch('/api/contents', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as { contents?: Content[] };
+      if (Array.isArray(data.contents)) {
+        const filtered = data.contents.filter(
+          (c) => c.status === 'editing' || c.status === 'idea'
+        );
+        setResumableContents(filtered);
+      }
+    } catch {
+      // Bỏ qua lỗi tải danh sách bản ghi
+    } finally {
+      setLoadingContents(false);
+    }
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -93,27 +164,92 @@ export function AiStudioClient() {
       }
     }
     loadFaculties();
+    loadResumableContents();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [loadResumableContents]);
+
+  const applyContentToDraft = useCallback(
+    (item: Content) => {
+      const hasExistingOutput = Boolean(item.caption_final || item.poster_brief);
+      updateDraft({
+        editingContentId: String(item.id),
+        method: item.method,
+        type: item.type,
+        title: item.title,
+        source_text: item.source_text ?? '',
+        reference_caption: '',
+        source_url: item.source_url ?? '',
+        cta_url: item.cta_url ?? '',
+        faculty_id: item.faculty_id != null ? String(item.faculty_id) : '',
+        contact_person: item.contact_person ?? '',
+        output: hasExistingOutput
+          ? {
+              caption_final: item.caption_final ?? '',
+              poster_brief: item.poster_brief ?? '',
+              story_text: '',
+              cta_suggestion: item.cta_url ? `Xem thêm: ${item.cta_url}` : '',
+              styleSamplesUsed: 0,
+              model: 'neon-saved',
+            }
+          : null,
+        saveStatus: item.status === 'published' ? 'editing' : item.status,
+        scheduledDate: item.scheduled_date ?? '',
+        scheduledSlot: item.scheduled_slot ?? '',
+      });
+      setErrorMsg(null);
+      setSavedNotice(`Đã nạp bản ghi "${item.title}" từ Neon để tiếp tục biên tập.`);
+    },
+    [updateDraft]
+  );
+
+  // Nếu mở từ đường dẫn /ai-studio?contentId=... thì tự động nạp bản ghi đó
+  useEffect(() => {
+    if (!hydrated || resumableContents.length === 0 || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const targetId = params.get('contentId');
+    if (!targetId) return;
+    const found = resumableContents.find((c) => String(c.id) === targetId);
+    if (found && editingContentId !== String(found.id)) {
+      applyContentToDraft(found);
+    }
+  }, [hydrated, resumableContents, editingContentId, applyContentToDraft]);
 
   const selectedFaculty = faculties.find((f) => String(f.id) === facultyId) ?? null;
 
+  const hasAnyDraftContent = Boolean(
+    title.trim() ||
+      sourceText.trim() ||
+      referenceCaption.trim() ||
+      sourceUrl.trim() ||
+      ctaUrl.trim() ||
+      contactPerson.trim() ||
+      output ||
+      editingContentId
+  );
+
   function handleSelectType(nextType: ContentType) {
-    setType(nextType);
-    if (nextType === 'story' && !ctaUrl.trim()) {
-      setCtaUrl(BDU_ADMISSIONS_URL);
-    }
+    updateDraft({
+      type: nextType,
+      cta_url: nextType === 'story' && !ctaUrl.trim() ? BDU_ADMISSIONS_URL : ctaUrl,
+    });
   }
 
   function handleFacultyChange(nextId: string) {
-    setFacultyId(nextId);
     const fac = faculties.find((f) => String(f.id) === nextId);
+    let nextContact = contactPerson;
     if (fac && !contactPerson.trim()) {
       const contact = [fac.contact_name, fac.contact_phone].filter(Boolean).join(' · ');
-      if (contact) setContactPerson(contact);
+      if (contact) nextContact = contact;
     }
+    updateDraft({ faculty_id: nextId, contact_person: nextContact });
+  }
+
+  function handleClearDraft() {
+    clearDraft();
+    setErrorMsg(null);
+    setSavedNotice(null);
   }
 
   async function handleGenerate(e: React.FormEvent) {
@@ -150,13 +286,10 @@ export function AiStudioClient() {
         return;
       }
 
-      setOutput(data as AiOutput);
-      // Nếu là Phương thức 2 (có poster brief), mặc định gợi ý trạng thái 'design' hoặc 'editing'
-      if (method === 'faculty') {
-        setSaveStatus('design');
-      } else {
-        setSaveStatus('editing');
-      }
+      updateDraft({
+        output: data as AiOutput,
+        saveStatus: method === 'faculty' ? 'design' : 'editing',
+      });
     } catch {
       setErrorMsg('Lỗi kết nối tới server AI.');
     } finally {
@@ -187,28 +320,34 @@ export function AiStudioClient() {
     setErrorMsg(null);
     setSavedNotice(null);
 
+    const payload = {
+      title: finalTitle,
+      type,
+      method,
+      faculty_id: method === 'faculty' && facultyId ? facultyId : null,
+      source_text: sourceText.trim() || null,
+      source_url: sourceUrl.trim() || null,
+      cta_url: ctaUrl.trim() || null,
+      caption_final:
+        type === 'story' && output.story_text
+          ? `${output.caption_final}\n\n[Story]\n${output.story_text}`.trim()
+          : output.caption_final,
+      poster_brief: output.poster_brief || null,
+      contact_person: contactPerson.trim() || null,
+      status: saveStatus,
+      scheduled_date: scheduledDate || null,
+      scheduled_slot: scheduledDate && scheduledSlot ? scheduledSlot : null,
+    };
+
     try {
-      const res = await fetch('/api/contents', {
-        method: 'POST',
+      const isUpdating = Boolean(editingContentId);
+      const endpoint = isUpdating ? `/api/contents/${editingContentId}` : '/api/contents';
+      const httpMethod = isUpdating ? 'PATCH' : 'POST';
+
+      const res = await fetch(endpoint, {
+        method: httpMethod,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: finalTitle,
-          type,
-          method,
-          faculty_id: method === 'faculty' && facultyId ? facultyId : null,
-          source_text: sourceText.trim() || null,
-          source_url: sourceUrl.trim() || null,
-          cta_url: ctaUrl.trim() || null,
-          caption_final:
-            type === 'story' && output.story_text
-              ? `${output.caption_final}\n\n[Story]\n${output.story_text}`.trim()
-              : output.caption_final,
-          poster_brief: output.poster_brief || null,
-          contact_person: contactPerson.trim() || null,
-          status: saveStatus,
-          scheduled_date: scheduledDate || null,
-          scheduled_slot: scheduledDate && scheduledSlot ? scheduledSlot : null,
-        }),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
@@ -217,9 +356,17 @@ export function AiStudioClient() {
         return;
       }
 
+      if (!isUpdating && data.content?.id != null) {
+        updateDraft({ editingContentId: String(data.content.id) });
+      }
+
+      await loadResumableContents();
+
       setSavedNotice(
         data.warningMessage ||
-          `Đã lưu "${finalTitle}" (${STATUS_LABELS[saveStatus]}) vào Neon.`
+          (isUpdating
+            ? `Đã cập nhật "${finalTitle}" (${STATUS_LABELS[saveStatus]}) trên Neon.`
+            : `Đã lưu "${finalTitle}" (${STATUS_LABELS[saveStatus]}) vào Neon.`)
       );
     } catch {
       setErrorMsg('Lỗi kết nối khi lưu vào Neon.');
@@ -231,22 +378,107 @@ export function AiStudioClient() {
   return (
     <div className="space-y-5">
       {/* Header gọn */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FCEAF0] text-[#E87AA4] ring-1 ring-[#F5DDE5]">
             <Sparkles className="h-5 w-5" />
           </div>
-          <h1 className="text-xl font-bold text-[#2D2328]">AI Studio biên tập</h1>
+          <div>
+            <h1 className="text-xl font-bold text-[#2D2328]">AI Studio biên tập</h1>
+            {hydrated && hasAnyDraftContent ? (
+              <p className="text-[11px] text-[#7A636E]">
+                {lastSavedAt
+                  ? 'Đã tự lưu nháp trên trình duyệt (an toàn khi chuyển tab)'
+                  : 'Đã khôi phục bản nháp gần nhất'}
+              </p>
+            ) : null}
+          </div>
         </div>
 
-        {output ? (
-          <span className="rounded-full bg-[#FCEAF0] px-3 py-1 text-xs font-medium text-[#B83B6E] ring-1 ring-[#F5DDE5]">
-            {output.styleSamplesUsed > 0
-              ? `Áp dụng ${output.styleSamplesUsed} mẫu văn phong BDU`
-              : 'Chuẩn giọng điệu BDU'}
-          </span>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {output ? (
+            <span className="rounded-full bg-[#FCEAF0] px-3 py-1 text-xs font-medium text-[#B83B6E] ring-1 ring-[#F5DDE5]">
+              {output.styleSamplesUsed > 0
+                ? `Áp dụng ${output.styleSamplesUsed} mẫu văn phong BDU`
+                : 'Chuẩn giọng điệu BDU'}
+            </span>
+          ) : null}
+
+          {hasAnyDraftContent ? (
+            <button
+              type="button"
+              onClick={handleClearDraft}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5DDE5] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#7A636E] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Xóa nháp</span>
+            </button>
+          ) : null}
+        </div>
       </div>
+
+      {/* Thanh chọn lại bản ghi Ý tưởng / Đang biên tập từ Neon */}
+      <div className="flex flex-col gap-2 rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] px-4 py-3 shadow-soft sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[#2D2328]">
+          <FolderOpen className="h-4 w-4 shrink-0 text-[#E87AA4]" />
+          <span>Tiếp tục từ Neon (Ý tưởng / Đang biên tập):</span>
+        </div>
+
+        <div className="flex flex-1 items-center gap-2 sm:max-w-md">
+          <select
+            aria-label="Chọn bản ghi từ Neon để sửa tiếp"
+            value={editingContentId ?? ''}
+            onChange={(e) => {
+              const id = e.target.value;
+              if (!id) {
+                updateDraft({ editingContentId: null });
+                return;
+              }
+              const found = resumableContents.find((c) => String(c.id) === id);
+              if (found) applyContentToDraft(found);
+            }}
+            className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
+          >
+            <option value="">
+              {loadingContents
+                ? 'Đang tải danh sách từ Neon...'
+                : `-- Tạo mới hoặc chọn (${resumableContents.length} bản ghi) --`}
+            </option>
+            {resumableContents.map((item) => (
+              <option key={String(item.id)} value={String(item.id)}>
+                [{STATUS_LABELS[item.status]}] {item.title}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={loadResumableContents}
+            disabled={loadingContents}
+            title="Tải lại danh sách từ Neon"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] text-[#7A636E] hover:bg-[#FCEAF0] hover:text-[#2D2328] disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loadingContents ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      {editingContentId ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#F5C6D7] bg-[#FCEAF0]/60 px-4 py-2.5 text-xs text-[#B83B6E]">
+          <span>
+            Đang biên tập tiếp bản ghi <strong>#{editingContentId}</strong> — bấm &ldquo;Lưu vào
+            Takenote / Lịch&rdquo; sẽ cập nhật trực tiếp bản ghi này trên Neon.
+          </span>
+          <button
+            type="button"
+            onClick={() => updateDraft({ editingContentId: null })}
+            className="inline-flex items-center gap-1 font-semibold underline hover:text-[#2D2328]"
+          >
+            <X className="h-3.5 w-3.5" />
+            <span>Chuyển sang tạo mới</span>
+          </button>
+        </div>
+      ) : null}
 
       {errorMsg ? (
         <div className="flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
@@ -261,13 +493,23 @@ export function AiStudioClient() {
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{savedNotice}</span>
           </span>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 font-semibold text-[#1E7A45] underline"
-          >
-            <span>Về Dashboard gán khung giờ vàng</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleClearDraft}
+              className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E7A45] ring-1 ring-[#C5EBD5] hover:bg-[#F3FBF6]"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Xóa nháp &amp; làm bài mới</span>
+            </button>
+            <Link
+              href="/schedule"
+              className="inline-flex items-center gap-1 font-semibold text-[#1E7A45] underline"
+            >
+              <span>Xem Takenote &amp; Lịch</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
       ) : null}
 
@@ -281,7 +523,7 @@ export function AiStudioClient() {
           <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#F5DDE5] bg-[#FFF8FA] p-1">
             <button
               type="button"
-              onClick={() => setMethod('event')}
+              onClick={() => updateDraft({ method: 'event' })}
               className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
                 method === 'event'
                   ? 'bg-[#E87AA4] text-white shadow-sm'
@@ -293,7 +535,7 @@ export function AiStudioClient() {
             </button>
             <button
               type="button"
-              onClick={() => setMethod('faculty')}
+              onClick={() => updateDraft({ method: 'faculty' })}
               className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
                 method === 'faculty'
                   ? 'bg-[#E87AA4] text-white shadow-sm'
@@ -351,7 +593,7 @@ export function AiStudioClient() {
               id="ai-title"
               type="text"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => updateDraft({ title: e.target.value })}
               placeholder={
                 method === 'faculty'
                   ? 'VD: Tuyển sinh ngành Logistics — Khoa Kinh tế'
@@ -374,7 +616,7 @@ export function AiStudioClient() {
               rows={6}
               required={!title.trim()}
               value={sourceText}
-              onChange={(e) => setSourceText(e.target.value)}
+              onChange={(e) => updateDraft({ source_text: e.target.value })}
               placeholder={
                 method === 'faculty'
                   ? 'Copy-paste toàn bộ nội dung bài gốc từ Fanpage Khoa vào đây...'
@@ -394,7 +636,7 @@ export function AiStudioClient() {
                 id="ai-ref"
                 rows={3}
                 value={referenceCaption}
-                onChange={(e) => setReferenceCaption(e.target.value)}
+                onChange={(e) => updateDraft({ reference_caption: e.target.value })}
                 placeholder="Dán bài viết trên trang cá nhân/kênh riêng của đầu mối để tham chiếu format..."
                 className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-xs leading-relaxed text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
               />
@@ -411,7 +653,7 @@ export function AiStudioClient() {
                 id="ai-url"
                 type="url"
                 value={sourceUrl}
-                onChange={(e) => setSourceUrl(e.target.value)}
+                onChange={(e) => updateDraft({ source_url: e.target.value })}
                 placeholder="https://facebook.com/..."
                 className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
               />
@@ -428,7 +670,7 @@ export function AiStudioClient() {
                 id="ai-contact"
                 type="text"
                 value={contactPerson}
-                onChange={(e) => setContactPerson(e.target.value)}
+                onChange={(e) => updateDraft({ contact_person: e.target.value })}
                 placeholder="Phòng / Khoa / Tên đầu mối"
                 className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
               />
@@ -477,7 +719,7 @@ export function AiStudioClient() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setCtaUrl(BDU_ADMISSIONS_URL)}
+                  onClick={() => updateDraft({ cta_url: BDU_ADMISSIONS_URL })}
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B83B6E] hover:underline"
                 >
                   <Link2 className="h-3 w-3" />
@@ -486,7 +728,7 @@ export function AiStudioClient() {
                 {sourceUrl.trim() ? (
                   <button
                     type="button"
-                    onClick={() => setCtaUrl(sourceUrl.trim())}
+                    onClick={() => updateDraft({ cta_url: sourceUrl.trim() })}
                     className="text-[11px] font-semibold text-[#7A636E] hover:text-[#2D2328] hover:underline"
                   >
                     Dùng link gốc
@@ -498,7 +740,7 @@ export function AiStudioClient() {
               id="ai-cta"
               type="url"
               value={ctaUrl}
-              onChange={(e) => setCtaUrl(e.target.value)}
+              onChange={(e) => updateDraft({ cta_url: e.target.value })}
               placeholder={type === 'story' ? BDU_ADMISSIONS_URL : 'Để trống hoặc nhập link đích'}
               className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
             />
@@ -577,7 +819,9 @@ export function AiStudioClient() {
                 <textarea
                   rows={7}
                   value={output.caption_final}
-                  onChange={(e) => setOutput({ ...output, caption_final: e.target.value })}
+                  onChange={(e) =>
+                    updateDraft({ output: { ...output, caption_final: e.target.value } })
+                  }
                   className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-3 text-sm leading-relaxed text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
                 />
               </div>
@@ -610,7 +854,9 @@ export function AiStudioClient() {
                 <textarea
                   rows={5}
                   value={output.poster_brief}
-                  onChange={(e) => setOutput({ ...output, poster_brief: e.target.value })}
+                  onChange={(e) =>
+                    updateDraft({ output: { ...output, poster_brief: e.target.value } })
+                  }
                   className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-3 text-xs leading-relaxed text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
                 />
               </div>
@@ -644,7 +890,9 @@ export function AiStudioClient() {
                   <textarea
                     rows={4}
                     value={output.story_text}
-                    onChange={(e) => setOutput({ ...output, story_text: e.target.value })}
+                    onChange={(e) =>
+                      updateDraft({ output: { ...output, story_text: e.target.value } })
+                    }
                     className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-3 text-xs leading-relaxed text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -677,7 +925,9 @@ export function AiStudioClient() {
                     <textarea
                       rows={4}
                       value={output.cta_suggestion}
-                      onChange={(e) => setOutput({ ...output, cta_suggestion: e.target.value })}
+                      onChange={(e) =>
+                        updateDraft({ output: { ...output, cta_suggestion: e.target.value } })
+                      }
                       className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-3 text-xs leading-relaxed text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -693,7 +943,9 @@ export function AiStudioClient() {
                     </label>
                     <select
                       value={saveStatus}
-                      onChange={(e) => setSaveStatus(e.target.value as ContentStatus)}
+                      onChange={(e) =>
+                        updateDraft({ saveStatus: e.target.value as ContentStatus })
+                      }
                       className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#2D2328] focus:border-[#E87AA4] focus:outline-none"
                     >
                       {SAVE_STATUS_OPTIONS.map((st) => (
@@ -712,7 +964,7 @@ export function AiStudioClient() {
                       {!scheduledDate ? (
                         <button
                           type="button"
-                          onClick={() => setScheduledDate(getTodayInVietnam())}
+                          onClick={() => updateDraft({ scheduledDate: getTodayInVietnam() })}
                           className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#B83B6E] hover:underline"
                         >
                           <Calendar className="h-3 w-3" />
@@ -723,7 +975,7 @@ export function AiStudioClient() {
                     <input
                       type="date"
                       value={scheduledDate}
-                      onChange={(e) => setScheduledDate(e.target.value)}
+                      onChange={(e) => updateDraft({ scheduledDate: e.target.value })}
                       className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:outline-none"
                     />
                   </div>
@@ -735,7 +987,9 @@ export function AiStudioClient() {
                     <select
                       value={scheduledSlot}
                       disabled={!scheduledDate}
-                      onChange={(e) => setScheduledSlot(e.target.value as GoldenSlot | '')}
+                      onChange={(e) =>
+                        updateDraft({ scheduledSlot: e.target.value as GoldenSlot | '' })
+                      }
                       className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFFFFF] px-2.5 py-2 text-xs text-[#2D2328] disabled:opacity-50"
                     >
                       <option value="">Để sau</option>
@@ -759,7 +1013,9 @@ export function AiStudioClient() {
                       ) : (
                         <Save className="h-3.5 w-3.5" />
                       )}
-                      <span>Lưu vào Takenote / Lịch</span>
+                      <span>
+                        {editingContentId ? 'Cập nhật Neon' : 'Lưu vào Takenote / Lịch'}
+                      </span>
                     </button>
                   </div>
                 </div>

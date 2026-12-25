@@ -46,6 +46,7 @@ interface PatchContentPayload {
   title?: string;
   type?: ContentType;
   method?: ContentMethod;
+  faculty_id?: string | number | null;
   source_text?: string | null;
   source_url?: string | null;
   cta_url?: string | null;
@@ -112,6 +113,13 @@ export async function PATCH(
           ? body.scheduled_slot
           : null;
 
+    const nextFacultyId =
+      body.faculty_id === undefined
+        ? existing.faculty_id
+        : body.faculty_id !== null && String(body.faculty_id).trim() !== ''
+          ? body.faculty_id
+          : null;
+
     const nextSourceText =
       body.source_text === undefined ? existing.source_text : body.source_text?.trim() || null;
     const nextSourceUrl =
@@ -157,6 +165,7 @@ export async function PATCH(
       SET title = ${nextTitle},
           type = ${nextType},
           method = ${nextMethod},
+          faculty_id = ${nextFacultyId},
           source_text = ${nextSourceText},
           source_url = ${nextSourceUrl},
           cta_url = ${nextCtaUrl},

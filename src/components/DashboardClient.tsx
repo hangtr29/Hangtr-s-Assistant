@@ -11,11 +11,13 @@ import {
 import type { GoldenSlot } from '@/lib/db';
 import {
   getTodayInVietnam,
+  isValidDateString,
   STATUS_BADGE_CLASSES,
   STATUS_LABELS,
   STATUS_ORDER,
   type DashboardResponse,
 } from '@/lib/bdu-rules';
+import { usePersistedDraft } from '@/lib/use-persisted-draft';
 import { DailyQuotaBanner } from './DailyQuotaBanner';
 import { GoldenSlotsGrid } from './GoldenSlotsGrid';
 import { TetCampaignCard } from './TetCampaignCard';
@@ -26,10 +28,28 @@ interface DashboardClientProps {
   initialDate?: string;
 }
 
+interface DashboardDraft extends Record<string, unknown> {
+  selectedDate: string;
+}
+
+const DASHBOARD_DRAFT_KEY = 'hangtr_draft_dashboard_v1';
+
 export function DashboardClient({ initialDate }: DashboardClientProps) {
-  const [selectedDate, setSelectedDate] = useState<string>(
-    initialDate || getTodayInVietnam()
+  const defaultDate = initialDate || getTodayInVietnam();
+  const {
+    value: dashDraft,
+    updateDraft: updateDashDraft,
+    hydrated: dateHydrated,
+  } = usePersistedDraft<DashboardDraft>(
+    DASHBOARD_DRAFT_KEY,
+    { selectedDate: defaultDate },
+    { debounceMs: 200 }
   );
+
+  const selectedDate = isValidDateString(dashDraft.selectedDate)
+    ? dashDraft.selectedDate
+    : defaultDate;
+
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,8 +82,9 @@ export function DashboardClient({ initialDate }: DashboardClientProps) {
   }, []);
 
   useEffect(() => {
+    if (!dateHydrated) return;
     fetchDashboard(selectedDate);
-  }, [selectedDate, fetchDashboard]);
+  }, [selectedDate, dateHydrated, fetchDashboard]);
 
   useEffect(() => {
     if (!toast) return;
@@ -144,7 +165,7 @@ export function DashboardClient({ initialDate }: DashboardClientProps) {
             today={data.today}
             quota={data.quota}
             storyCount={data.storyCount}
-            onDateChange={(nextDate) => setSelectedDate(nextDate)}
+            onDateChange={(nextDate) => updateDashDraft({ selectedDate: nextDate })}
             onQuickCreate={() => openQuickCreate('10:00')}
           />
 

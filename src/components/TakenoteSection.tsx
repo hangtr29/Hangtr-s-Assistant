@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import {
   Check,
   Clock,
@@ -9,6 +10,7 @@ import {
   Loader2,
   NotebookPen,
   Pencil,
+  RotateCcw,
   Save,
   Sparkles,
   Trash2,
@@ -22,6 +24,7 @@ import {
   STATUS_LABELS,
   STATUS_ORDER,
 } from '@/lib/bdu-rules';
+import { usePersistedDraft } from '@/lib/use-persisted-draft';
 
 interface TakenoteSectionProps {
   items: Content[];
@@ -31,25 +34,53 @@ interface TakenoteSectionProps {
 
 type FilterMode = 'active' | 'all' | ContentStatus;
 
+interface TakenoteDraft extends Record<string, unknown> {
+  title: string;
+  sourceText: string;
+  type: ContentType;
+  status: ContentStatus;
+  sourceUrl: string;
+  contactPerson: string;
+  filter: FilterMode;
+}
+
+const INITIAL_TAKENOTE_DRAFT: TakenoteDraft = {
+  title: '',
+  sourceText: '',
+  type: 'post',
+  status: 'idea',
+  sourceUrl: '',
+  contactPerson: '',
+  filter: 'active',
+};
+
+const TAKENOTE_DRAFT_KEY = 'hangtr_draft_takenote_v1';
+
 export function TakenoteSection({
   items,
   selectedDate,
   onRefresh,
 }: TakenoteSectionProps) {
-  // Form Takenote nhanh
-  const [title, setTitle] = useState('');
-  const [sourceText, setSourceText] = useState('');
-  const [type, setType] = useState<ContentType>('post');
-  const [status, setStatus] = useState<ContentStatus>('idea');
-  const [sourceUrl, setSourceUrl] = useState('');
-  const [contactPerson, setContactPerson] = useState('');
+  // Form Takenote nhanh + bộ lọc trạng thái lưu tự động localStorage
+  const {
+    value: draft,
+    updateDraft,
+    clearDraft,
+  } = usePersistedDraft<TakenoteDraft>(TAKENOTE_DRAFT_KEY, INITIAL_TAKENOTE_DRAFT, {
+    debounceMs: 300,
+  });
+
+  const { title, sourceText, type, status, sourceUrl, contactPerson, filter } = draft;
   const [savingNew, setSavingNew] = useState(false);
 
-  // Filter & feedback
-  const [filter, setFilter] = useState<FilterMode>('active');
+  // Feedback
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const hasFormDraft = Boolean(
+    title.trim() || sourceText.trim() || sourceUrl.trim() || contactPerson.trim()
+  );
 
   // Inline edit state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -87,12 +118,14 @@ export function TakenoteSection({
         return;
       }
 
-      setTitle('');
-      setSourceText('');
-      setSourceUrl('');
-      setContactPerson('');
-      setType('post');
-      setStatus('idea');
+      updateDraft({
+        title: '',
+        sourceText: '',
+        sourceUrl: '',
+        contactPerson: '',
+        type: 'post',
+        status: 'idea',
+      });
       await onRefresh(data.warningMessage || 'Đã lưu Takenote vào Neon.');
     } catch {
       setErrorMsg('Lỗi kết nối khi lưu Takenote.');
@@ -214,6 +247,20 @@ export function TakenoteSection({
           </div>
           <h2 className="text-base font-bold text-[#2D2328]">Takenote nhanh</h2>
         </div>
+
+        {hasFormDraft ? (
+          <button
+            type="button"
+            onClick={() => {
+              clearDraft();
+              setErrorMsg(null);
+            }}
+            className="inline-flex items-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFFFFF] px-2.5 py-1 text-xs font-semibold text-[#7A636E] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+          >
+            <RotateCcw className="h-3 w-3" />
+            <span>Xóa nháp</span>
+          </button>
+        ) : null}
       </div>
 
       {errorMsg ? (
@@ -241,7 +288,7 @@ export function TakenoteSection({
               type="text"
               required
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => updateDraft({ title: e.target.value })}
               placeholder="Tiêu đề ngắn / ý tưởng cần nhắc..."
               className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-sm text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
             />
@@ -251,7 +298,7 @@ export function TakenoteSection({
             <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-1">
               <button
                 type="button"
-                onClick={() => setType('post')}
+                onClick={() => updateDraft({ type: 'post' })}
                 className={`rounded-lg py-1.5 text-xs font-semibold transition ${
                   type === 'post'
                     ? 'bg-[#E87AA4] text-white'
@@ -262,7 +309,7 @@ export function TakenoteSection({
               </button>
               <button
                 type="button"
-                onClick={() => setType('story')}
+                onClick={() => updateDraft({ type: 'story' })}
                 className={`rounded-lg py-1.5 text-xs font-semibold transition ${
                   type === 'story'
                     ? 'bg-[#E87AA4] text-white'
@@ -278,7 +325,7 @@ export function TakenoteSection({
             <select
               aria-label="Trạng thái Takenote"
               value={status}
-              onChange={(e) => setStatus(e.target.value as ContentStatus)}
+              onChange={(e) => updateDraft({ status: e.target.value as ContentStatus })}
               className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-2 text-xs font-semibold text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
             >
               {STATUS_ORDER.map((st) => (
@@ -293,7 +340,7 @@ export function TakenoteSection({
             <textarea
               rows={2}
               value={sourceText}
-              onChange={(e) => setSourceText(e.target.value)}
+              onChange={(e) => updateDraft({ sourceText: e.target.value })}
               placeholder="Nội dung ghi chú, thông tin sự kiện, ý chính..."
               className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-sm text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
             />
@@ -303,7 +350,7 @@ export function TakenoteSection({
             <input
               type="url"
               value={sourceUrl}
-              onChange={(e) => setSourceUrl(e.target.value)}
+              onChange={(e) => updateDraft({ sourceUrl: e.target.value })}
               placeholder="Link gốc (nếu có)"
               className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
             />
@@ -313,7 +360,7 @@ export function TakenoteSection({
             <input
               type="text"
               value={contactPerson}
-              onChange={(e) => setContactPerson(e.target.value)}
+              onChange={(e) => updateDraft({ contactPerson: e.target.value })}
               placeholder="Đầu mối liên hệ (Khoa / Phòng / SĐT)"
               className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
             />
@@ -346,7 +393,7 @@ export function TakenoteSection({
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setFilter('active')}
+              onClick={() => updateDraft({ filter: 'active' })}
               className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
                 filter === 'active'
                   ? 'bg-[#E87AA4] text-white'
@@ -357,7 +404,7 @@ export function TakenoteSection({
             </button>
             <button
               type="button"
-              onClick={() => setFilter('all')}
+              onClick={() => updateDraft({ filter: 'all' })}
               className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
                 filter === 'all'
                   ? 'bg-[#E87AA4] text-white'
@@ -370,7 +417,7 @@ export function TakenoteSection({
               <button
                 key={st}
                 type="button"
-                onClick={() => setFilter(st)}
+                onClick={() => updateDraft({ filter: st })}
                 className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
                   filter === st
                     ? 'bg-[#E87AA4] text-white'
@@ -587,6 +634,17 @@ export function TakenoteSection({
                         </option>
                       ))}
                     </select>
+
+                    {/* Mở sửa tiếp ở AI Studio */}
+                    {item.status === 'idea' || item.status === 'editing' ? (
+                      <Link
+                        href={`/ai-studio?contentId=${key}`}
+                        title="Biên tập tiếp ở AI Studio"
+                        className="rounded-xl border border-[#F5DDE5] bg-[#FCEAF0]/70 p-1.5 text-[#B83B6E] transition hover:bg-[#FCEAF0]"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </Link>
+                    ) : null}
 
                     {/* Sửa */}
                     <button
