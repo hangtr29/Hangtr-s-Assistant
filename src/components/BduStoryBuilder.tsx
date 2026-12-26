@@ -1,7 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, ImagePlus, Trash2, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Download,
+  ImagePlus,
+  Move,
+  RotateCcw,
+  Trash2,
+  X,
+  ZoomIn,
+} from 'lucide-react';
 
 export interface BduStoryBuilderProps {
   defaultTitle?: string;
@@ -12,6 +22,22 @@ export interface BduStoryBuilderProps {
 }
 
 type StoryThemeId = 'bdu_blue' | 'bdu_red';
+
+interface StoryPhotoItem {
+  id: string;
+  src: string;
+  focalX: number; // 0 (trái) -> 1 (phải), mặc định 0.5
+  focalY: number; // 0 (trên) -> 1 (dưới), mặc định 0.35 để không bị cắt đầu người
+  zoom: number; // 1.0 -> 2.2
+}
+
+interface PhotoBoxRect {
+  index: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 const STORY_THEMES: Record<
   StoryThemeId,
@@ -102,9 +128,6 @@ function splitTitleToTwoLines(raw?: string): [string, string] {
   ];
 }
 
-/**
- * Tự động giảm cỡ chữ đồng đều (không bao giờ bóp méo chiều ngang chữ).
- */
 function measureFittedFontSize(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -125,9 +148,6 @@ function measureFittedFontSize(
   return minSize;
 }
 
-/**
- * Tự động xuống dòng đúng từ trong vùng an toàn (tối đa maxLines dòng, tự thêm "..." nếu vượt quá).
- */
 function wrapTextLines(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -148,10 +168,7 @@ function wrapTextLines(
     } else {
       if (lines.length === maxLines - 1) {
         let truncated = current || word;
-        while (
-          truncated.length > 1 &&
-          ctx.measureText(`${truncated}…`).width > maxWidth
-        ) {
+        while (truncated.length > 1 && ctx.measureText(`${truncated}…`).width > maxWidth) {
           truncated = truncated.slice(0, -1).trimEnd();
         }
         lines.push(`${truncated}…`);
@@ -208,7 +225,10 @@ function drawCoverImage(
   y: number,
   w: number,
   h: number,
-  radius: number
+  radius: number,
+  focalX: number,
+  focalY: number,
+  zoom: number
 ) {
   ctx.save();
   ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
@@ -225,25 +245,31 @@ function drawCoverImage(
 
   const imgRatio = img.width / img.height;
   const boxRatio = w / h;
-  let drawW = w;
-  let drawH = h;
-  let offsetX = x;
-  let offsetY = y;
+  let baseW = w;
+  let baseH = h;
 
   if (imgRatio > boxRatio) {
-    drawH = h;
-    drawW = h * imgRatio;
-    offsetX = x - (drawW - w) / 2;
+    baseH = h;
+    baseW = h * imgRatio;
   } else {
-    drawW = w;
-    drawH = w / imgRatio;
-    offsetY = y - (drawH - h) / 2;
+    baseW = w;
+    baseH = w / imgRatio;
   }
+
+  const drawW = baseW * zoom;
+  const drawH = baseH * zoom;
+  const maxPanX = Math.max(0, drawW - w);
+  const maxPanY = Math.max(0, drawH - h);
+
+  const clampedX = Math.min(1, Math.max(0, focalX));
+  const clampedY = Math.min(1, Math.max(0, focalY));
+
+  const offsetX = x - maxPanX * clampedX;
+  const offsetY = y - maxPanY * clampedY;
 
   ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
   ctx.restore();
 
-  // Viền trắng mảnh quanh ảnh giống mẫu chính thức BDU
   ctx.save();
   drawRoundedRectPath(ctx, x, y, w, h, radius);
   ctx.lineWidth = 8;
@@ -282,9 +308,31 @@ export function BduStoryBuilder({
       ? `${defaultUnit.trim()} – Trường Đại học Bình Dương`
       : 'Trường Đại học Bình Dương'
   );
-  const [photos, setPhotos] = useState<string[]>([]);
+
+  const [photos, setPhotos] = useState<StoryPhotoItem[]>([]);
+  const [selectedIdx, setSelectedIdx] = useState<number>(0);
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const photoRectsRef = useRef<PhotoBoxRect[]>([]);
+  const imageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const dragStateRef = useRef<{
+    index: number;
+    startClientX: number;
+    startClientY: number;
+    startFocalX: number;
+    startFocalY: number;
+    boxW: number;
+    boxH: number;
+  } | null>(null);
+
+  const getCachedImage = useCallback(async (src: string): Promise<HTMLImageElement> => {
+    const cached = imageCacheRef.current.get(src);
+    if (cached) return cached;
+    const loaded = await loadImage(src);
+    imageCacheRef.current.set(src, loaded);
+    return loaded;
+  }, []);
 
   const renderCanvas = useCallback(async () => {
     const canvas = canvasRef.current;
@@ -308,7 +356,7 @@ export function BduStoryBuilder({
     const theme = STORY_THEMES[themeId];
     const fontFamily = resolveCanvasFontFamily();
 
-    // 1. Nền trắng tinh khiết pha ánh xanh rất nhẹ phía trên
+    // 1. Nền trắng tinh khiết pha ánh màu nhẹ phía trên
     const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
     bgGrad.addColorStop(0, theme.bgTop);
     bgGrad.addColorStop(0.4, theme.bgBottom);
@@ -316,7 +364,7 @@ export function BduStoryBuilder({
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // 2. Hai dải sóng mềm ở đáy ảnh (vàng nhạt + xanh dương BDU)
+    // 2. Hai dải sóng mềm ở đáy ảnh
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(0, 1410);
@@ -337,13 +385,12 @@ export function BduStoryBuilder({
     ctx.fill();
     ctx.restore();
 
-    // Lề an toàn chuẩn thiết kế Story 1080x1920 (76px trái & phải)
     const SAFE_X = 76;
     const SAFE_W = W - SAFE_X * 2; // 928px
 
-    // 3. Header: Logo BDU thật bên trái + Pill ngày bên phải (căn chuẩn theo SAFE_X)
+    // 3. Header: Logo BDU thật bên trái + Pill ngày bên phải
     try {
-      const logoImg = await loadImage('/bdu-logo.jpg');
+      const logoImg = await getCachedImage('/bdu-logo.jpg');
       ctx.save();
       ctx.beginPath();
       ctx.arc(SAFE_X + 46, 136, 46, 0, Math.PI * 2);
@@ -352,7 +399,7 @@ export function BduStoryBuilder({
       ctx.drawImage(logoImg, SAFE_X, 90, 92, 92);
       ctx.restore();
     } catch {
-      // Fallback nếu logo chưa tải kịp
+      // Fallback
     }
 
     ctx.textBaseline = 'top';
@@ -366,7 +413,6 @@ export function BduStoryBuilder({
     ctx.font = `500 20px ${fontFamily}`;
     ctx.fillText('Vietnam, since 1997', SAFE_X + 108, 159);
 
-    // Pill ngày góc phải (căn chuẩn theo SAFE_X)
     const cleanDate = dateText.trim() || formatDateDDMMYYYY();
     ctx.font = `700 28px ${fontFamily}`;
     const pillTextW = ctx.measureText(cleanDate).width;
@@ -382,7 +428,7 @@ export function BduStoryBuilder({
     ctx.textBaseline = 'middle';
     ctx.fillText(cleanDate, pillX + pillW / 2, pillY + pillH / 2 + 1);
 
-    // 4. Headline 2 dòng cực lớn + Phụ đề tự xuống dòng gọn trong SAFE_W (tuyệt đối không tràn lề)
+    // 4. Headline 2 dòng + Phụ đề (gọn trong SAFE_W)
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     let cursorY = 236;
@@ -435,24 +481,26 @@ export function BduStoryBuilder({
       cursorY += 12;
     }
 
-    // 5. Lưới 1–3 ảnh thật sự kiện bo góc viền trắng (căn chuẩn SAFE_X & SAFE_W)
+    // 5. Lưới 1–3 ảnh thật (lưu lại tọa độ để hỗ trợ kéo trực tiếp trên Canvas)
     const gridX = SAFE_X;
     const gridW = SAFE_W;
     const gridY = Math.max(520, cursorY + 14);
     const gridH = 1480 - gridY;
     const gap = 24;
 
-    const loadedImgs: HTMLImageElement[] = [];
-    for (const src of photos.slice(0, 3)) {
+    const loadedPairs: Array<{ item: StoryPhotoItem; img: HTMLImageElement }> = [];
+    for (const item of photos.slice(0, 3)) {
       try {
-        loadedImgs.push(await loadImage(src));
+        const img = await getCachedImage(item.src);
+        loadedPairs.push({ item, img });
       } catch {
         // Ignore broken image
       }
     }
 
-    if (loadedImgs.length === 0) {
-      // Khung hướng dẫn khi chưa chọn ảnh
+    const rects: PhotoBoxRect[] = [];
+
+    if (loadedPairs.length === 0) {
       ctx.save();
       drawRoundedRectPath(ctx, gridX, gridY, gridW, gridH, 28);
       ctx.fillStyle = '#FFFFFF';
@@ -468,24 +516,100 @@ export function BduStoryBuilder({
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('Chọn 1–3 ảnh thật sự kiện để ghép vào khung BDU', W / 2, gridY + gridH / 2);
-    } else if (loadedImgs.length === 1) {
-      drawCoverImage(ctx, loadedImgs[0], gridX, gridY, gridW, gridH, 28);
-    } else if (loadedImgs.length === 2) {
+    } else if (loadedPairs.length === 1) {
+      rects.push({ index: 0, x: gridX, y: gridY, w: gridW, h: gridH });
+      drawCoverImage(
+        ctx,
+        loadedPairs[0].img,
+        gridX,
+        gridY,
+        gridW,
+        gridH,
+        28,
+        loadedPairs[0].item.focalX,
+        loadedPairs[0].item.focalY,
+        loadedPairs[0].item.zoom
+      );
+    } else if (loadedPairs.length === 2) {
       const topH = Math.round(gridH * 0.56);
       const botH = gridH - topH - gap;
-      drawCoverImage(ctx, loadedImgs[0], gridX, gridY, gridW, topH, 28);
-      drawCoverImage(ctx, loadedImgs[1], gridX, gridY + topH + gap, gridW, botH, 28);
+      rects.push({ index: 0, x: gridX, y: gridY, w: gridW, h: topH });
+      rects.push({ index: 1, x: gridX, y: gridY + topH + gap, w: gridW, h: botH });
+
+      drawCoverImage(
+        ctx,
+        loadedPairs[0].img,
+        gridX,
+        gridY,
+        gridW,
+        topH,
+        28,
+        loadedPairs[0].item.focalX,
+        loadedPairs[0].item.focalY,
+        loadedPairs[0].item.zoom
+      );
+      drawCoverImage(
+        ctx,
+        loadedPairs[1].img,
+        gridX,
+        gridY + topH + gap,
+        gridW,
+        botH,
+        28,
+        loadedPairs[1].item.focalX,
+        loadedPairs[1].item.focalY,
+        loadedPairs[1].item.zoom
+      );
     } else {
-      // Layout 3 ảnh chuẩn chính thức BDU: 1 ảnh ngang lớn trên + 2 ảnh nhỏ dưới
       const topH = Math.round(gridH * 0.56);
       const botH = gridH - topH - gap;
       const halfW = (gridW - gap) / 2;
-      drawCoverImage(ctx, loadedImgs[0], gridX, gridY, gridW, topH, 28);
-      drawCoverImage(ctx, loadedImgs[1], gridX, gridY + topH + gap, halfW, botH, 26);
-      drawCoverImage(ctx, loadedImgs[2], gridX + halfW + gap, gridY + topH + gap, halfW, botH, 26);
+
+      rects.push({ index: 0, x: gridX, y: gridY, w: gridW, h: topH });
+      rects.push({ index: 1, x: gridX, y: gridY + topH + gap, w: halfW, h: botH });
+      rects.push({ index: 2, x: gridX + halfW + gap, y: gridY + topH + gap, w: halfW, h: botH });
+
+      drawCoverImage(
+        ctx,
+        loadedPairs[0].img,
+        gridX,
+        gridY,
+        gridW,
+        topH,
+        28,
+        loadedPairs[0].item.focalX,
+        loadedPairs[0].item.focalY,
+        loadedPairs[0].item.zoom
+      );
+      drawCoverImage(
+        ctx,
+        loadedPairs[1].img,
+        gridX,
+        gridY + topH + gap,
+        halfW,
+        botH,
+        26,
+        loadedPairs[1].item.focalX,
+        loadedPairs[1].item.focalY,
+        loadedPairs[1].item.zoom
+      );
+      drawCoverImage(
+        ctx,
+        loadedPairs[2].img,
+        gridX + halfW + gap,
+        gridY + topH + gap,
+        halfW,
+        botH,
+        26,
+        loadedPairs[2].item.focalX,
+        loadedPairs[2].item.focalY,
+        loadedPairs[2].item.zoom
+      );
     }
 
-    // 6. Dòng tên Khoa / Đơn vị trên dải sóng vàng (tự co cỡ chữ đồng đều, không bóp méo)
+    photoRectsRef.current = rects;
+
+    // 6. Dòng tên Khoa / Đơn vị trên dải sóng vàng
     const cleanUnit = unitText.trim();
     if (cleanUnit) {
       const unitSize = measureFittedFontSize(ctx, cleanUnit, W - 120, 32, 22, 700, fontFamily);
@@ -495,7 +619,7 @@ export function BduStoryBuilder({
       ctx.textBaseline = 'middle';
       ctx.fillText(cleanUnit, W / 2, 1552);
     }
-  }, [themeId, dateText, headline1, headline2, subtitle, unitText, photos]);
+  }, [themeId, dateText, headline1, headline2, subtitle, unitText, photos, getCachedImage]);
 
   useEffect(() => {
     renderCanvas();
@@ -503,16 +627,95 @@ export function BduStoryBuilder({
 
   function handleAddPhotos(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []).slice(0, 3 - photos.length);
-    files.forEach((file) => {
+    files.forEach((file, offset) => {
       const reader = new FileReader();
       reader.onload = () => {
         if (typeof reader.result === 'string') {
-          setPhotos((prev) => [...prev, reader.result as string].slice(0, 3));
+          const item: StoryPhotoItem = {
+            id: `${Date.now()}-${offset}-${Math.random().toString(36).slice(2, 6)}`,
+            src: reader.result,
+            focalX: 0.5,
+            focalY: 0.35,
+            zoom: 1,
+          };
+          setPhotos((prev) => [...prev, item].slice(0, 3));
         }
       };
       reader.readAsDataURL(file);
     });
     e.target.value = '';
+  }
+
+  function movePhoto(fromIdx: number, toIdx: number) {
+    if (toIdx < 0 || toIdx >= photos.length) return;
+    setPhotos((prev) => {
+      const copy = [...prev];
+      const [moved] = copy.splice(fromIdx, 1);
+      copy.splice(toIdx, 0, moved);
+      return copy;
+    });
+    setSelectedIdx(toIdx);
+  }
+
+  function removePhoto(idx: number) {
+    setPhotos((prev) => prev.filter((_, i) => i !== idx));
+    setSelectedIdx((prev) => Math.max(0, prev >= idx ? prev - 1 : prev));
+  }
+
+  function updatePhoto(idx: number, patch: Partial<StoryPhotoItem>) {
+    setPhotos((prev) => prev.map((p, i) => (i === idx ? { ...p, ...patch } : p)));
+  }
+
+  // Kéo trực tiếp trên Canvas để di chuyển vùng hiển thị của từng ảnh
+  function handleCanvasPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    const canvas = canvasRef.current;
+    if (!canvas || photos.length === 0) return;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const cx = (e.clientX - rect.left) * scaleX;
+    const cy = (e.clientY - rect.top) * scaleY;
+
+    const hit = photoRectsRef.current.find(
+      (b) => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h
+    );
+    if (!hit || !photos[hit.index]) return;
+
+    setSelectedIdx(hit.index);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStateRef.current = {
+      index: hit.index,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startFocalX: photos[hit.index].focalX,
+      startFocalY: photos[hit.index].focalY,
+      boxW: hit.w / scaleX,
+      boxH: hit.h / scaleY,
+    };
+  }
+
+  function handleCanvasPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    const drag = dragStateRef.current;
+    if (!drag) return;
+    const dx = e.clientX - drag.startClientX;
+    const dy = e.clientY - drag.startClientY;
+
+    // Kéo sang phải -> hiển thị phần bên trái ảnh (giảm focalX), kéo xuống -> hiển thị phần trên ảnh (giảm focalY)
+    const nextX = Math.min(1, Math.max(0, drag.startFocalX - dx / Math.max(80, drag.boxW * 0.9)));
+    const nextY = Math.min(1, Math.max(0, drag.startFocalY - dy / Math.max(80, drag.boxH * 0.9)));
+
+    updatePhoto(drag.index, { focalX: nextX, focalY: nextY });
+  }
+
+  function handleCanvasPointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (dragStateRef.current) {
+      dragStateRef.current = null;
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore
+      }
+    }
   }
 
   function handleDownloadPng() {
@@ -543,6 +746,8 @@ export function BduStoryBuilder({
     onExportDataUrl(canvas.toDataURL('image/png'));
   }
 
+  const activePhoto = photos[selectedIdx] ?? null;
+
   return (
     <div className="mt-3 space-y-3 rounded-2xl border border-[#F5C6D7] bg-[#FFFFFF] p-3.5 shadow-sm">
       <div className="flex items-center justify-between gap-2 border-b border-[#F5DDE5] pb-2">
@@ -551,7 +756,7 @@ export function BduStoryBuilder({
             Ghép khung Story chuẩn BDU (1080×1920)
           </h3>
           <p className="text-[11px] text-[#7A636E]">
-            Dùng 1–3 ảnh thật sự kiện · Tự gắn Logo BDU, ngày &amp; sóng chân trang
+            Đổi vị trí bằng mũi tên · Kéo trực tiếp trên ảnh để chọn góc hiển thị
           </p>
         </div>
         {onClose ? (
@@ -566,8 +771,8 @@ export function BduStoryBuilder({
         ) : null}
       </div>
 
-      {/* Chọn 1-3 ảnh thật */}
-      <div className="space-y-1.5">
+      {/* Chọn 1-3 ảnh thật + đổi vị trí + chọn ảnh để zoom/căn khung */}
+      <div className="space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-semibold text-[#2D2328]">
             Ảnh thật sự kiện ({photos.length}/3)
@@ -594,26 +799,115 @@ export function BduStoryBuilder({
 
         {photos.length > 0 ? (
           <div className="grid grid-cols-3 gap-2">
-            {photos.map((src, idx) => (
-              <div
-                key={idx}
-                className="relative aspect-[4/3] overflow-hidden rounded-xl border border-[#F5DDE5] bg-[#FFF8FA]"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={src} alt={`Ảnh ${idx + 1}`} className="h-full w-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
-                  aria-label="Xóa ảnh"
-                  className="absolute top-1 right-1 rounded-full bg-black/60 p-1 text-white hover:bg-red-600"
+            {photos.map((photo, idx) => {
+              const isSelected = idx === selectedIdx;
+              return (
+                <div
+                  key={photo.id}
+                  onClick={() => setSelectedIdx(idx)}
+                  className={`relative cursor-pointer overflow-hidden rounded-xl border-2 bg-[#FFF8FA] transition ${
+                    isSelected ? 'border-[#E87AA4]' : 'border-[#F5DDE5]'
+                  }`}
                 >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-                <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                  {idx === 0 ? 'Ảnh chính' : `Ảnh ${idx + 1}`}
-                </span>
-              </div>
-            ))}
+                  <div className="aspect-[4/3] w-full overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={photo.src}
+                      alt={`Ảnh ${idx + 1}`}
+                      style={{
+                        objectPosition: `${Math.round(photo.focalX * 100)}% ${Math.round(photo.focalY * 100)}%`,
+                      }}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+
+                  {/* Nút đổi vị trí trái/phải + xóa */}
+                  <div className="absolute top-1 right-1 left-1 flex items-center justify-between gap-1">
+                    <div className="flex items-center gap-0.5">
+                      {idx > 0 ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            movePhoto(idx, idx - 1);
+                          }}
+                          title="Đưa lên trước"
+                          className="rounded-full bg-black/65 p-1 text-white hover:bg-black"
+                        >
+                          <ArrowLeft className="h-2.5 w-2.5" />
+                        </button>
+                      ) : null}
+                      {idx < photos.length - 1 ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            movePhoto(idx, idx + 1);
+                          }}
+                          title="Đưa ra sau"
+                          className="rounded-full bg-black/65 p-1 text-white hover:bg-black"
+                        >
+                          <ArrowRight className="h-2.5 w-2.5" />
+                        </button>
+                      ) : null}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removePhoto(idx);
+                      }}
+                      aria-label="Xóa ảnh"
+                      className="rounded-full bg-black/65 p-1 text-white hover:bg-red-600"
+                    >
+                      <Trash2 className="h-2.5 w-2.5" />
+                    </button>
+                  </div>
+
+                  <span className="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                    {idx === 0 ? 'Ảnh chính' : `Ảnh ${idx + 1}`}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {/* Thanh điều chỉnh Zoom + Căn vùng cho ảnh đang chọn */}
+        {activePhoto ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-2 text-[11px]">
+            <span className="inline-flex items-center gap-1 font-semibold text-[#2D2328]">
+              <ZoomIn className="h-3.5 w-3.5 text-[#E87AA4]" />
+              <span>{selectedIdx === 0 ? 'Ảnh chính' : `Ảnh ${selectedIdx + 1}`}:</span>
+            </span>
+
+            <input
+              type="range"
+              min={1}
+              max={2.2}
+              step={0.05}
+              value={activePhoto.zoom}
+              onChange={(e) => updatePhoto(selectedIdx, { zoom: Number(e.target.value) })}
+              aria-label="Phóng to ảnh"
+              className="h-1.5 flex-1 cursor-pointer accent-[#E87AA4]"
+            />
+
+            <span className="w-10 text-right font-semibold text-[#7A636E]">
+              {Math.round(activePhoto.zoom * 100)}%
+            </span>
+
+            <button
+              type="button"
+              onClick={() =>
+                updatePhoto(selectedIdx, { focalX: 0.5, focalY: 0.35, zoom: 1 })
+              }
+              title="Đặt lại khung ảnh"
+              className="inline-flex items-center gap-0.5 rounded-lg border border-[#F5DDE5] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#7A636E] hover:text-[#2D2328]"
+            >
+              <RotateCcw className="h-2.5 w-2.5" />
+              <span>Đặt lại</span>
+            </button>
           </div>
         ) : null}
       </div>
@@ -638,7 +932,7 @@ export function BduStoryBuilder({
           type="text"
           value={subtitle}
           onChange={(e) => setSubtitle(e.target.value)}
-          placeholder="Phụ đề 1 dòng (VD: Ra mắt CLB Tiếng Anh – BDU English Club)"
+          placeholder="Phụ đề (tự động xuống dòng trong vùng an toàn)"
           className="rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none sm:col-span-2"
         />
         <input
@@ -671,12 +965,26 @@ export function BduStoryBuilder({
         </div>
       </div>
 
-      {/* Preview Canvas trực tiếp chuẩn tỉ lệ 9:16 */}
-      <div className="flex justify-center rounded-2xl border border-[#F5DDE5] bg-[#FFF8FA] p-2">
-        <canvas
-          ref={canvasRef}
-          className="max-h-[420px] w-auto rounded-xl shadow-md"
-        />
+      {/* Preview Canvas trực tiếp: hỗ trợ nhấn giữ & kéo trực tiếp trên từng khung ảnh */}
+      <div className="space-y-1.5 rounded-2xl border border-[#F5DDE5] bg-[#FFF8FA] p-2 text-center">
+        {photos.length > 0 ? (
+          <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#7A636E]">
+            <Move className="h-3 w-3 text-[#E87AA4]" />
+            <span>Giữ chuột và kéo trực tiếp trên ảnh bên dưới để lấy đúng góc hiển thị</span>
+          </p>
+        ) : null}
+        <div className="flex justify-center">
+          <canvas
+            ref={canvasRef}
+            onPointerDown={handleCanvasPointerDown}
+            onPointerMove={handleCanvasPointerMove}
+            onPointerUp={handleCanvasPointerUp}
+            onPointerCancel={handleCanvasPointerUp}
+            className={`max-h-[440px] w-auto touch-none rounded-xl shadow-md ${
+              photos.length > 0 ? 'cursor-grab active:cursor-grabbing' : ''
+            }`}
+          />
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-2">
