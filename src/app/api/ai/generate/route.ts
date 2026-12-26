@@ -24,17 +24,19 @@ QUY CHUẨN BIÊN TẬP THỰC CHIẾN CỦA FANPAGE BDU (BẮT BUỘC TUÂN TH�
    - Mở đầu bằng Tag chuyên mục phù hợp trong ngoặc vuông: [BDU PARTNERS] (đối tác/doanh nghiệp), [BDU NEWS] (tin tức/sự kiện Trường), [BDU STUDENTS] (hoạt động sinh viên/CLB), [BDU ADMISSIONS] (tuyển sinh/khóa học), [BDU EXPLORE] (ngày lễ/kiến thức), [BDU NOTICE] (thông báo).
    - Nếu là bài hợp tác/tri ân doanh nghiệp, ưu tiên cấu trúc "BDU x [Tên đối tác]: [Con số / Dấu ấn nổi bật nhất]".
    - Tiêu đề KHÔNG dùng emoji rườm rà, bỏ các vế hô khẩu hiệu sáo rỗng ở đuôi.
-2. Rà soát & chuẩn hóa câu từ (NGUYÊN TẮC VÀNG: "TINH GỌN CÂU CHỮ — KHÔNG BỎ SÓT Ý"):
+2. Rà soát & chuẩn hóa câu từ & TRÌNH BÀY (NGUYÊN TẮC VÀNG: "TINH GỌN — THOÁNG MẮT — KHÔNG BỎ SÓT Ý"):
+   - BẮT BUỘC NGẮT ĐOẠN RÕ RÀNG bằng ký tự xuống dòng "\n\n" giữa các đoạn (Tiêu đề \n\n Mở bài \n\n Thân bài / Các ý gạch đầu dòng \n\n Ý nghĩa \n\n Lời cảm ơn & Kết bài \n\n Credit \n\n Hashtag). TUYỆT ĐỐI KHÔNG viết dính liền thành 1 khối văn bản dài.
+   - Mỗi ý liệt kê (gạch đầu dòng hoặc icon đầu dòng) BẮT BUỘC nằm trên 1 dòng riêng ("\n").
+   - Chèn icon/emoji tiết chế, thanh lịch, đúng ngữ cảnh giáo dục – đại học (3–5 icon tinh tế ở đầu đoạn hoặc đầu ý chính như 📌, ✨, 🎓, 🔹, 💐, 👉) để bài dễ đọc trên Facebook, không lạm dụng dày đặc.
    - Sửa từ khẩu ngữ/vay mượn thiếu trang trọng (VD: "xoay tour" -> "luân chuyển").
    - Bỏ viết hoa lạm dụng kiểu công văn (VD: "Thực tập tốt nghiệp" -> "thực tập tốt nghiệp", "Quý doanh nghiệp" -> "quý doanh nghiệp", "Giảng viên" -> "giảng viên").
    - Bỏ số 0 đứng trước kiểu hành chính trong văn xuôi (VD: "03 tháng" -> "3 tháng", "05 ngày/tuần" -> "5 ngày/tuần").
-   - CHỈ cắt từ thừa, cụm từ rườm rà hoặc lặp tên Trường/Khoa/Công ty nhiều lần trong cùng một đoạn — TUYỆT ĐỐI KHÔNG ĐƯỢC XÓA MẤT CÁC MẠCH Ý QUAN TRỌNG CỦA BÀI GỐC.
-   - BẮT BUỘC GIỮ ĐỦ 5 PHẦN (nếu bài gốc có):
+   - CHỈ cắt từ thừa, cụm từ rườm rà hoặc lặp tên Trường/Khoa/Công ty — TUYỆT ĐỐI KHÔNG XÓA MẤT CÁC MẠCH Ý QUAN TRỌNG CỦA BÀI GỐC:
      (a) Mở bài / lời tri ân mở đầu gọn chắc;
-     (b) Đầy đủ số liệu, mốc thời gian, điểm nhấn / mô hình chính;
+     (b) Đầy đủ số liệu, mốc thời gian, điểm nhấn / mô hình chính (mỗi ý 1 dòng riêng);
      (c) Ý nghĩa / minh chứng gắn với định hướng đào tạo của BDU;
-     (d) Lời cảm ơn đối tác / quý doanh nghiệp / cá nhân VÀ câu kết / cam kết / khẩu hiệu thương hiệu (TUYỆT ĐỐI KHÔNG LƯỢC BỎ đoạn cảm ơn & lời kết — hãy cô đọng lại thành 1–2 câu trọng tâm, chân thành);
-     (e) Dòng Credit tác giả/ảnh ("Bài viết: ...", "Ảnh: ...") và bộ hashtag phù hợp.
+     (d) Lời cảm ơn đối tác / quý doanh nghiệp / cá nhân VÀ câu kết / cam kết / khẩu hiệu thương hiệu (cô đọng 1–2 câu trọng tâm, không lược bỏ);
+     (e) Dòng Credit tác giả/ảnh ("Bài viết: ...", "Ảnh: ...") và bộ hashtag trên dòng riêng ở cuối bài.
 3. TUYỆT ĐỐI KHÔNG bịa đặt mốc thời gian, địa điểm, số liệu, học bổng, học phí hay chính sách không có trong dữ liệu nguồn. Nếu thiếu thông tin quan trọng, ghi vào "missing_checks" và đánh dấu gọn dạng [Cập nhật ...].
 4. Học sát cách ngắt đoạn và giọng điệu từ các BÀI MẪU VĂN PHONG BDU được cung cấp (nếu có).
 5. Phân biệt rõ 2 phương thức:
@@ -46,10 +48,10 @@ BẮT BUỘC TRẢ VỀ ĐÚNG 1 ĐỐI TƯỢNG JSON HỢP LỆ (không thêm t
    - "key_points": 2–3 ý cốt lõi ngắn (mỗi ý ≤ 15 từ).
    - "wording_fixes": 2–4 điểm lỗi câu từ/hành chính đã sửa (dạng "A -> B").
    - "missing_checks": mảng thông tin còn thiếu (trả [] nếu đủ).
-2. "caption_options": mảng ĐÚNG 3 phiên bản caption để chọn 1 chạm:
-   - Option 1 (id: "standard", label: "Chuẩn Fanpage BDU"): Đúng chuẩn báo chí – đại học BDU: có tag [BDU ...], KHÔNG dùng emoji rườm rà, câu từ sạch mượt; GIỮ ĐỦ mọi ý quan trọng của bài gốc (bao gồm cả lời cảm ơn đối tác, câu kết/cam kết, khẩu hiệu, credit và hashtag) nhưng diễn đạt cô đọng, trọng tâm.
-   - Option 2 (id: "concise", label: "Siêu tinh gọn"): Ngắn gọn cực súc tích (đọc nhanh 10 giây), ưu tiên gạch đầu dòng số liệu, sạch emoji, vẫn giữ 1 câu chốt cảm ơn/kết bài gọn (nếu bài gốc có).
-   - Option 3 (id: "engaging", label: "Gần gũi sinh viên"): Giọng ấm áp, trẻ trung, giữ đủ ý & lời cảm ơn/câu kết, dùng emoji tiết chế (tối đa 3–4 icon thanh lịch).
+2. "caption_options": mảng ĐÚNG 3 phiên bản caption (BẮT BUỘC dùng "\n\n" tách đoạn và "\n" xuống dòng cho từng gạch đầu dòng & hashtag):
+   - Option 1 (id: "standard", label: "Chuẩn Fanpage BDU"): Đúng chuẩn báo chí – đại học BDU: có tag [BDU ...], tách đoạn thoáng đẹp bằng "\n\n", dùng 3–5 icon thanh lịch tiết chế (VD: 🔹, ✨, 💐) ở đầu mục, GIỮ ĐỦ mọi ý quan trọng (mở bài, số liệu, ý nghĩa, lời cảm ơn đối tác & câu kết, credit, hashtag).
+   - Option 2 (id: "concise", label: "Siêu tinh gọn"): Ngắn gọn súc tích (đọc nhanh 10 giây), gạch đầu dòng số liệu rõ từng dòng ("\n"), icon tối giản (1–2 icon), vẫn giữ 1 câu chốt cảm ơn/kết bài gọn.
+   - Option 3 (id: "engaging", label: "Gần gũi sinh viên"): Giọng ấm áp, trẻ trung, chia đoạn thoáng, dùng 4–6 icon sinh động hợp sinh viên/CLB, giữ đủ ý & lời cảm ơn/câu kết.
 3. "poster_brief": Brief thiết kế ngắn gọn (4–5 gạch đầu dòng, tối giản, ƯU TIÊN ẢNH THẬT SỰ KIỆN + nền trắng sạch, KHÔNG gợi ý vẽ hoạt hình AI): Header ("${BDU_LOGO_TAGLINE}"), Headline 2 dòng ngắn + bố cục ảnh thật, Footer ("${BDU_ADDRESS}", ${BDU_ADMISSIONS_URL} / ${BDU_WEBSITE_URL}).
 4. "story_text": 1–2 câu rất ngắn cho Facebook Story (không cần ghi "Xem thêm").
 5. "cta_suggestion": 1 dòng ngắn gợi ý nút hành động & link đích (ưu tiên cta_url, source_url, hoặc ${BDU_ADMISSIONS_URL}).`;
@@ -139,6 +141,38 @@ function extractJsonObject(rawText: string): Record<string, unknown> {
 function toStringArray(val: unknown): string[] {
   if (!Array.isArray(val)) return [];
   return val.map((item) => String(item ?? '').trim()).filter(Boolean);
+}
+
+/**
+ * Đảm bảo caption luôn có ngắt dòng sạch đẹp (tránh trường hợp model trả về 1 khối dính liền trong JSON).
+ */
+function normalizeCaptionFormatting(raw: string): string {
+  let text = raw.replace(/\\n/g, '\n').replace(/\r\n/g, '\n').trim();
+  if (!text) return '';
+
+  // Luôn xuống dòng trước các dấu gạch đầu dòng inline (": - " hoặc ". - ")
+  text = text.replace(/([:.!?])\s+([-•▪🔹✅])\s+/g, '$1\n$2 ');
+
+  // Luôn tách khối hashtag xuống đoạn riêng nếu bị dính liền vào câu trước
+  text = text.replace(/([^\n#])\s+(#[\p{L}\p{N}_]+)/u, '$1\n\n$2');
+
+  // Tách dòng Credit ("Bài viết:", "Ảnh:", "[Cập nhật") xuống dòng riêng nếu bị dính
+  text = text.replace(/([^\n])\s+(Bài viết:|Ảnh:|\[Cập nhật)/g, '$1\n\n$2');
+
+  // Nếu toàn bộ caption dài > 260 ký tự mà vẫn không có xuống dòng nào, tách sau tiêu đề & sau mỗi 2 câu
+  if (!text.includes('\n') && text.length > 260) {
+    text = text.replace(/^(\[[^\]]+\][^.!?:\n]{8,140})\s+/, '$1\n\n');
+    const sentences = text.split(/(?<=[.!?])\s+/);
+    if (sentences.length >= 4) {
+      const grouped: string[] = [];
+      for (let i = 0; i < sentences.length; i += 2) {
+        grouped.push(sentences.slice(i, i + 2).join(' '));
+      }
+      text = grouped.join('\n\n');
+    }
+  }
+
+  return text.replace(/\n{3,}/g, '\n\n').trim();
 }
 
 export async function POST(request: NextRequest) {
@@ -394,7 +428,7 @@ Hãy rà soát câu từ, rút ý chính và trả về đúng JSON gồm: edito
                 ? 'Siêu tinh gọn'
                 : 'Gần gũi sinh viên'),
           description: String(obj.description ?? '').trim(),
-          content: String(obj.content ?? '').trim(),
+          content: normalizeCaptionFormatting(String(obj.content ?? '')),
         };
       })
       .filter((opt) => opt.content.length > 0);
@@ -407,7 +441,9 @@ Hãy rà soát câu từ, rút ý chính và trả về đúng JSON gồm: edito
     };
 
     const captionFinal =
-      String(parsed.caption_final ?? '').trim() || normalizedOptions[0]?.content || '';
+      normalizeCaptionFormatting(String(parsed.caption_final ?? '')) ||
+      normalizedOptions[0]?.content ||
+      '';
 
     const result: AiGenerateResult = {
       caption_final: captionFinal,
