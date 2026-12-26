@@ -1794,6 +1794,7 @@ export function AiStudioClient() {
             {storyBuilderOpen ? (
               <BduStoryBuilder
                 defaultTitle={title}
+                defaultStoryText={output?.story_text}
                 defaultUnit={selectedFaculty?.name}
                 defaultDate={scheduledDate}
                 onExportDataUrl={(dataUrl) => {

@@ -15,6 +15,7 @@ import {
 
 export interface BduStoryBuilderProps {
   defaultTitle?: string;
+  defaultStoryText?: string;
   defaultUnit?: string;
   defaultDate?: string; // YYYY-MM-DD or DD/MM/YYYY
   onExportDataUrl?: (dataUrl: string) => void;
@@ -148,44 +149,121 @@ function measureFittedFontSize(
   return minSize;
 }
 
-function wrapTextLines(
+function cleanStoryCopy(raw?: string): string {
+  return stripLeadingDecor(raw)
+    .replace(
+      /\s*(Xem chi tiết ngay|Bấm\s*["“]?Xem thêm["”]?\s*ngay|Nhấn\s*["“]?Xem thêm["”]?.*)[.!]?$/i,
+      ''
+    )
+    .trim();
+}
+
+function buildSmartStoryFields(
+  defaultTitle?: string,
+  defaultStoryText?: string
+): { h1: string; h2: string; sub: string } {
+  const storyClean = cleanStoryCopy(defaultStoryText);
+  const titleClean = stripLeadingDecor(defaultTitle);
+  const primary = storyClean || titleClean;
+
+  if (!primary) {
+    return {
+      h1: 'Break the ice',
+      h2: 'Speak up!',
+      sub: 'Ra mắt Câu lạc bộ Tiếng Anh – BDU English Club',
+    };
+  }
+
+  const colonIdx = primary.indexOf(':');
+  if (colonIdx > 2 && colonIdx < 36) {
+    const left = primary.slice(0, colonIdx).trim();
+    const right = primary.slice(colonIdx + 1).trim();
+    const rightWords = right.split(/\s+/);
+    if (rightWords.length <= 7) {
+      return { h1: left, h2: right, sub: '' };
+    }
+    return {
+      h1: left,
+      h2: rightWords.slice(0, 4).join(' '),
+      sub: right,
+    };
+  }
+
+  const dashParts = primary
+    .split(/\s+[–—-]\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (dashParts.length >= 2) {
+    return {
+      h1: truncateByWords(dashParts[0], 24),
+      h2: truncateByWords(dashParts[1], 24),
+      sub: dashParts.slice(2).join(' – ') || primary,
+    };
+  }
+
+  const [h1, h2] = splitTitleToTwoLines(primary);
+  return { h1, h2, sub: storyClean || '' };
+}
+
+/**
+ * Tự động xuống dòng đúng từ trong vùng an toàn và tự giảm cỡ chữ để KHÔNG BAO GIỜ bị cắt "..." trên poster.
+ */
+function fitWrappedText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
-  maxLines: number
-): string[] {
+  maxLines: number,
+  maxSize: number,
+  minSize: number,
+  weight: number,
+  fontFamily: string
+): { fontSize: number; lines: string[] } {
   const words = text.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
+  if (words.length === 0) return { fontSize: maxSize, lines: [] };
 
-  const lines: string[] = [];
-  let current = '';
+  for (let size = maxSize; size >= minSize; size -= 2) {
+    ctx.font = `${weight} ${size}px ${fontFamily}`;
+    const lines: string[] = [];
+    let current = '';
+    let overflowed = false;
 
-  for (let i = 0; i < words.length; i += 1) {
-    const word = words[i];
-    const candidate = current ? `${current} ${word}` : word;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate;
-    } else {
-      if (lines.length === maxLines - 1) {
-        let truncated = current || word;
-        while (truncated.length > 1 && ctx.measureText(`${truncated}…`).width > maxWidth) {
-          truncated = truncated.slice(0, -1).trimEnd();
-        }
-        lines.push(`${truncated}…`);
-        return lines;
-      }
-      if (current) {
-        lines.push(current);
-        current = word;
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
       } else {
-        lines.push(word);
-        current = '';
+        if (current) lines.push(current);
+        current = word;
+        if (lines.length >= maxLines) {
+          overflowed = true;
+          break;
+        }
+      }
+    }
+    if (current) lines.push(current);
+
+    if (!overflowed && lines.length <= maxLines) {
+      const allFit = lines.every((l) => ctx.measureText(l).width <= maxWidth);
+      if (allFit) {
+        return { fontSize: size, lines };
       }
     }
   }
 
-  if (current) lines.push(current);
-  return lines.slice(0, maxLines);
+  ctx.font = `${weight} ${minSize}px ${fontFamily}`;
+  const fallbackLines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth || !current) {
+      current = candidate;
+    } else {
+      fallbackLines.push(current);
+      current = word;
+    }
+  }
+  if (current) fallbackLines.push(current);
+  return { fontSize: minSize, lines: fallbackLines.slice(0, maxLines + 1) };
 }
 
 function resolveCanvasFontFamily(): string {
@@ -290,19 +368,18 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 export function BduStoryBuilder({
   defaultTitle,
+  defaultStoryText,
   defaultUnit,
   defaultDate,
   onExportDataUrl,
   onClose,
 }: BduStoryBuilderProps) {
-  const [initialLine1, initialLine2] = splitTitleToTwoLines(defaultTitle);
+  const initialFields = buildSmartStoryFields(defaultTitle, defaultStoryText);
   const [themeId, setThemeId] = useState<StoryThemeId>('bdu_blue');
   const [dateText, setDateText] = useState<string>(() => formatDateDDMMYYYY(defaultDate));
-  const [headline1, setHeadline1] = useState<string>(initialLine1);
-  const [headline2, setHeadline2] = useState<string>(initialLine2);
-  const [subtitle, setSubtitle] = useState<string>(
-    stripLeadingDecor(defaultTitle) || 'Ra mắt Câu lạc bộ Tiếng Anh – BDU English Club'
-  );
+  const [headline1, setHeadline1] = useState<string>(initialFields.h1);
+  const [headline2, setHeadline2] = useState<string>(initialFields.h2);
+  const [subtitle, setSubtitle] = useState<string>(initialFields.sub);
   const [unitText, setUnitText] = useState<string>(
     defaultUnit?.trim()
       ? `${defaultUnit.trim()} – Trường Đại học Bình Dương`
@@ -348,10 +425,15 @@ export function BduStoryBuilder({
       }
     }
 
+    // Xuất siêu nét 2x Retina (2160x3840px) để chữ & ảnh không bao giờ bị răng cưa / bể ảnh
+    const EXPORT_SCALE = 2;
     const W = 1080;
     const H = 1920;
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = W * EXPORT_SCALE;
+    canvas.height = H * EXPORT_SCALE;
+    ctx.setTransform(EXPORT_SCALE, 0, 0, EXPORT_SCALE, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     const theme = STORY_THEMES[themeId];
     const fontFamily = resolveCanvasFontFamily();
@@ -440,13 +522,13 @@ export function BduStoryBuilder({
     if (h1Text) {
       sharedHeadlineSize = Math.min(
         sharedHeadlineSize,
-        measureFittedFontSize(ctx, h1Text, SAFE_W, 86, 36, 800, fontFamily)
+        measureFittedFontSize(ctx, h1Text, SAFE_W, 86, 30, 800, fontFamily)
       );
     }
     if (h2Text) {
       sharedHeadlineSize = Math.min(
         sharedHeadlineSize,
-        measureFittedFontSize(ctx, h2Text, SAFE_W, 86, 36, 800, fontFamily)
+        measureFittedFontSize(ctx, h2Text, SAFE_W, 86, 30, 800, fontFamily)
       );
     }
 
@@ -455,28 +537,25 @@ export function BduStoryBuilder({
     if (h1Text) {
       ctx.fillStyle = theme.line1Color;
       ctx.font = `800 ${sharedHeadlineSize}px ${fontFamily}`;
-      const [fitted1] = wrapTextLines(ctx, h1Text, SAFE_W, 1);
-      if (fitted1) ctx.fillText(fitted1, SAFE_X, cursorY);
+      ctx.fillText(h1Text, SAFE_X, cursorY);
       cursorY += headlineLineHeight;
     }
 
     if (h2Text) {
       ctx.fillStyle = theme.line2Color;
       ctx.font = `800 ${sharedHeadlineSize}px ${fontFamily}`;
-      const [fitted2] = wrapTextLines(ctx, h2Text, SAFE_W, 1);
-      if (fitted2) ctx.fillText(fitted2, SAFE_X, cursorY);
+      ctx.fillText(h2Text, SAFE_X, cursorY);
       cursorY += headlineLineHeight + 10;
     }
 
     const subText = subtitle.trim();
     if (subText) {
-      const subSize = 32;
+      const fittedSub = fitWrappedText(ctx, subText, SAFE_W, 2, 34, 22, 700, fontFamily);
       ctx.fillStyle = '#1E293B';
-      ctx.font = `700 ${subSize}px ${fontFamily}`;
-      const subLines = wrapTextLines(ctx, subText, SAFE_W, 2);
-      for (const line of subLines) {
+      ctx.font = `700 ${fittedSub.fontSize}px ${fontFamily}`;
+      for (const line of fittedSub.lines) {
         ctx.fillText(line, SAFE_X, cursorY + 4);
-        cursorY += Math.round(subSize * 1.38);
+        cursorY += Math.round(fittedSub.fontSize * 1.38);
       }
       cursorY += 12;
     }
@@ -666,13 +745,13 @@ export function BduStoryBuilder({
     setPhotos((prev) => prev.map((p, i) => (i === idx ? { ...p, ...patch } : p)));
   }
 
-  // Kéo trực tiếp trên Canvas để di chuyển vùng hiển thị của từng ảnh
+  // Kéo trực tiếp trên Canvas để di chuyển vùng hiển thị của từng ảnh (tính theo hệ tọa độ 1080x1920)
   function handleCanvasPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     const canvas = canvasRef.current;
     if (!canvas || photos.length === 0) return;
     const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
+    const scaleX = 1080 / rect.width;
+    const scaleY = 1920 / rect.height;
     const cx = (e.clientX - rect.left) * scaleX;
     const cy = (e.clientY - rect.top) * scaleY;
 
@@ -734,7 +813,7 @@ export function BduStoryBuilder({
 
     const link = document.createElement('a');
     link.href = dataUrl;
-    link.download = `bdu-story-${slug || 'official'}-1080x1920.png`;
+    link.download = `bdu-story-${slug || 'official'}-2160x3840-HD.png`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -753,7 +832,7 @@ export function BduStoryBuilder({
       <div className="flex items-center justify-between gap-2 border-b border-[#F5DDE5] pb-2">
         <div>
           <h3 className="text-xs font-bold text-[#2D2328]">
-            Ghép khung Story chuẩn BDU (1080×1920)
+            Ghép khung Story chuẩn BDU (Siêu nét 2x HD)
           </h3>
           <p className="text-[11px] text-[#7A636E]">
             Đổi vị trí bằng mũi tên · Kéo trực tiếp trên ảnh để chọn góc hiển thị
@@ -1003,7 +1082,7 @@ export function BduStoryBuilder({
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#E87AA4] px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#D96592]"
         >
           <Download className="h-3.5 w-3.5" />
-          <span>Tải Story PNG (1080×1920)</span>
+          <span>Tải Story PNG (Siêu nét HD)</span>
         </button>
       </div>
     </div>
