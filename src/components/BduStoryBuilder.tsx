@@ -64,6 +64,13 @@ function formatDateDDMMYYYY(raw?: string): string {
   return `${dd}/${mm}/${yyyy}`;
 }
 
+function stripLeadingDecor(raw?: string): string {
+  return (raw ?? '')
+    .replace(/^\[[^\]]+\]\s*/, '')
+    .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/gu, '')
+    .trim();
+}
+
 function truncateByWords(text: string, maxChars: number): string {
   if (text.length <= maxChars) return text;
   const words = text.split(/\s+/);
@@ -77,9 +84,7 @@ function truncateByWords(text: string, maxChars: number): string {
 }
 
 function splitTitleToTwoLines(raw?: string): [string, string] {
-  const clean = (raw ?? '')
-    .replace(/^\[[^\]]+\]\s*/, '')
-    .trim();
+  const clean = stripLeadingDecor(raw);
   if (!clean) return ['Break the ice', 'Speak up!'];
   const colonParts = clean
     .split(/[:–—-]/)
@@ -98,7 +103,7 @@ function splitTitleToTwoLines(raw?: string): [string, string] {
 }
 
 /**
- * Tự động giảm cỡ chữ đồng đều (không bao giờ bóp méo chiều ngang chữ như fillText maxWidth).
+ * Tự động giảm cỡ chữ đồng đều (không bao giờ bóp méo chiều ngang chữ).
  */
 function measureFittedFontSize(
   ctx: CanvasRenderingContext2D,
@@ -118,6 +123,52 @@ function measureFittedFontSize(
     size -= 2;
   }
   return minSize;
+}
+
+/**
+ * Tự động xuống dòng đúng từ trong vùng an toàn (tối đa maxLines dòng, tự thêm "..." nếu vượt quá).
+ */
+function wrapTextLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+
+  const lines: string[] = [];
+  let current = '';
+
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      if (lines.length === maxLines - 1) {
+        let truncated = current || word;
+        while (
+          truncated.length > 1 &&
+          ctx.measureText(`${truncated}…`).width > maxWidth
+        ) {
+          truncated = truncated.slice(0, -1).trimEnd();
+        }
+        lines.push(`${truncated}…`);
+        return lines;
+      }
+      if (current) {
+        lines.push(current);
+        current = word;
+      } else {
+        lines.push(word);
+        current = '';
+      }
+    }
+  }
+
+  if (current) lines.push(current);
+  return lines.slice(0, maxLines);
 }
 
 function resolveCanvasFontFamily(): string {
@@ -224,7 +275,7 @@ export function BduStoryBuilder({
   const [headline1, setHeadline1] = useState<string>(initialLine1);
   const [headline2, setHeadline2] = useState<string>(initialLine2);
   const [subtitle, setSubtitle] = useState<string>(
-    defaultTitle?.trim() || 'Ra mắt Câu lạc bộ Tiếng Anh – BDU English Club'
+    stripLeadingDecor(defaultTitle) || 'Ra mắt Câu lạc bộ Tiếng Anh – BDU English Club'
   );
   const [unitText, setUnitText] = useState<string>(
     defaultUnit?.trim()
@@ -286,15 +337,19 @@ export function BduStoryBuilder({
     ctx.fill();
     ctx.restore();
 
-    // 3. Header: Logo BDU thật bên trái + Pill ngày bên phải
+    // Lề an toàn chuẩn thiết kế Story 1080x1920 (76px trái & phải)
+    const SAFE_X = 76;
+    const SAFE_W = W - SAFE_X * 2; // 928px
+
+    // 3. Header: Logo BDU thật bên trái + Pill ngày bên phải (căn chuẩn theo SAFE_X)
     try {
       const logoImg = await loadImage('/bdu-logo.jpg');
       ctx.save();
       ctx.beginPath();
-      ctx.arc(108, 136, 46, 0, Math.PI * 2);
+      ctx.arc(SAFE_X + 46, 136, 46, 0, Math.PI * 2);
       ctx.closePath();
       ctx.clip();
-      ctx.drawImage(logoImg, 62, 90, 92, 92);
+      ctx.drawImage(logoImg, SAFE_X, 90, 92, 92);
       ctx.restore();
     } catch {
       // Fallback nếu logo chưa tải kịp
@@ -304,20 +359,20 @@ export function BduStoryBuilder({
     ctx.textAlign = 'left';
     ctx.fillStyle = '#B91C1C';
     ctx.font = `800 30px ${fontFamily}`;
-    ctx.fillText('BINH DUONG', 170, 92);
+    ctx.fillText('BINH DUONG', SAFE_X + 108, 92);
     ctx.font = `500 30px ${fontFamily}`;
-    ctx.fillText('UNIVERSITY', 170, 125);
+    ctx.fillText('UNIVERSITY', SAFE_X + 108, 125);
     ctx.fillStyle = '#475569';
     ctx.font = `500 20px ${fontFamily}`;
-    ctx.fillText('Vietnam, since 1997', 170, 159);
+    ctx.fillText('Vietnam, since 1997', SAFE_X + 108, 159);
 
-    // Pill ngày góc phải
+    // Pill ngày góc phải (căn chuẩn theo SAFE_X)
     const cleanDate = dateText.trim() || formatDateDDMMYYYY();
     ctx.font = `700 28px ${fontFamily}`;
     const pillTextW = ctx.measureText(cleanDate).width;
     const pillW = Math.max(210, pillTextW + 56);
     const pillH = 56;
-    const pillX = W - 64 - pillW;
+    const pillX = W - SAFE_X - pillW;
     const pillY = 108;
     drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, 28);
     ctx.fillStyle = theme.pillBg;
@@ -327,60 +382,64 @@ export function BduStoryBuilder({
     ctx.textBaseline = 'middle';
     ctx.fillText(cleanDate, pillX + pillW / 2, pillY + pillH / 2 + 1);
 
-    // 4. Headline 2 dòng cực lớn (tự giảm cỡ chữ đồng đều, KHÔNG bóp méo ngang) + 1 dòng phụ đề thoáng
+    // 4. Headline 2 dòng cực lớn + Phụ đề tự xuống dòng gọn trong SAFE_W (tuyệt đối không tràn lề)
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    const maxTextW = W - 128; // 952px
-    let cursorY = 240;
+    let cursorY = 236;
 
     const h1Text = headline1.trim();
     const h2Text = headline2.trim();
 
-    // Tính cỡ chữ đồng bộ giữa 2 dòng headline để bố cục cân đối, đều mắt
-    let sharedHeadlineSize = 90;
+    let sharedHeadlineSize = 86;
     if (h1Text) {
       sharedHeadlineSize = Math.min(
         sharedHeadlineSize,
-        measureFittedFontSize(ctx, h1Text, maxTextW, 90, 48, 800, fontFamily)
+        measureFittedFontSize(ctx, h1Text, SAFE_W, 86, 36, 800, fontFamily)
       );
     }
     if (h2Text) {
       sharedHeadlineSize = Math.min(
         sharedHeadlineSize,
-        measureFittedFontSize(ctx, h2Text, maxTextW, 90, 48, 800, fontFamily)
+        measureFittedFontSize(ctx, h2Text, SAFE_W, 86, 36, 800, fontFamily)
       );
     }
 
-    const headlineLineHeight = Math.round(sharedHeadlineSize * 1.16);
+    const headlineLineHeight = Math.round(sharedHeadlineSize * 1.15);
 
     if (h1Text) {
       ctx.fillStyle = theme.line1Color;
       ctx.font = `800 ${sharedHeadlineSize}px ${fontFamily}`;
-      ctx.fillText(h1Text, 64, cursorY);
+      const [fitted1] = wrapTextLines(ctx, h1Text, SAFE_W, 1);
+      if (fitted1) ctx.fillText(fitted1, SAFE_X, cursorY);
       cursorY += headlineLineHeight;
     }
 
     if (h2Text) {
       ctx.fillStyle = theme.line2Color;
       ctx.font = `800 ${sharedHeadlineSize}px ${fontFamily}`;
-      ctx.fillText(h2Text, 64, cursorY);
-      cursorY += headlineLineHeight + 12;
+      const [fitted2] = wrapTextLines(ctx, h2Text, SAFE_W, 1);
+      if (fitted2) ctx.fillText(fitted2, SAFE_X, cursorY);
+      cursorY += headlineLineHeight + 10;
     }
 
     const subText = subtitle.trim();
     if (subText) {
-      const subSize = measureFittedFontSize(ctx, subText, maxTextW, 34, 22, 700, fontFamily);
+      const subSize = 32;
       ctx.fillStyle = '#1E293B';
       ctx.font = `700 ${subSize}px ${fontFamily}`;
-      ctx.fillText(subText, 64, cursorY + 4);
-      cursorY += Math.round(subSize * 1.6) + 12;
+      const subLines = wrapTextLines(ctx, subText, SAFE_W, 2);
+      for (const line of subLines) {
+        ctx.fillText(line, SAFE_X, cursorY + 4);
+        cursorY += Math.round(subSize * 1.38);
+      }
+      cursorY += 12;
     }
 
-    // 5. Lưới 1–3 ảnh thật sự kiện bo góc viền trắng
-    const gridX = 64;
-    const gridW = W - 128; // 952px
-    const gridY = Math.max(520, cursorY + 18);
-    const gridH = 1485 - gridY;
+    // 5. Lưới 1–3 ảnh thật sự kiện bo góc viền trắng (căn chuẩn SAFE_X & SAFE_W)
+    const gridX = SAFE_X;
+    const gridW = SAFE_W;
+    const gridY = Math.max(520, cursorY + 14);
+    const gridH = 1480 - gridY;
     const gap = 24;
 
     const loadedImgs: HTMLImageElement[] = [];
