@@ -64,19 +64,72 @@ function formatDateDDMMYYYY(raw?: string): string {
   return `${dd}/${mm}/${yyyy}`;
 }
 
+function truncateByWords(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text;
+  const words = text.split(/\s+/);
+  let out = '';
+  for (const w of words) {
+    const next = out ? `${out} ${w}` : w;
+    if (next.length > maxChars) break;
+    out = next;
+  }
+  return out || text.slice(0, maxChars);
+}
+
 function splitTitleToTwoLines(raw?: string): [string, string] {
   const clean = (raw ?? '')
     .replace(/^\[[^\]]+\]\s*/, '')
     .trim();
   if (!clean) return ['Break the ice', 'Speak up!'];
-  const colonParts = clean.split(/[:–—-]/).map((s) => s.trim()).filter(Boolean);
+  const colonParts = clean
+    .split(/[:–—-]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
   if (colonParts.length >= 2) {
-    return [colonParts[0].slice(0, 26), colonParts[1].slice(0, 26)];
+    return [truncateByWords(colonParts[0], 24), truncateByWords(colonParts[1], 24)];
   }
   const words = clean.split(/\s+/);
   if (words.length <= 3) return [clean, ''];
   const mid = Math.ceil(words.length / 2);
-  return [words.slice(0, mid).join(' ').slice(0, 26), words.slice(mid).join(' ').slice(0, 26)];
+  return [
+    truncateByWords(words.slice(0, mid).join(' '), 24),
+    truncateByWords(words.slice(mid).join(' '), 24),
+  ];
+}
+
+/**
+ * Tự động giảm cỡ chữ đồng đều (không bao giờ bóp méo chiều ngang chữ như fillText maxWidth).
+ */
+function measureFittedFontSize(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxSize: number,
+  minSize: number,
+  weight: number,
+  fontFamily: string
+): number {
+  let size = maxSize;
+  while (size > minSize) {
+    ctx.font = `${weight} ${size}px ${fontFamily}`;
+    if (ctx.measureText(text).width <= maxWidth) {
+      return size;
+    }
+    size -= 2;
+  }
+  return minSize;
+}
+
+function resolveCanvasFontFamily(): string {
+  if (typeof window !== 'undefined') {
+    const computed = getComputedStyle(document.documentElement)
+      .getPropertyValue('--font-be-vietnam')
+      .trim();
+    if (computed) {
+      return `${computed}, "Be Vietnam Pro", system-ui, sans-serif`;
+    }
+  }
+  return '"Be Vietnam Pro", system-ui, -apple-system, sans-serif';
 }
 
 function drawRoundedRectPath(
@@ -188,13 +241,21 @@ export function BduStoryBuilder({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    if (typeof document !== 'undefined' && 'fonts' in document) {
+      try {
+        await document.fonts.ready;
+      } catch {
+        // Ignore font readiness errors
+      }
+    }
+
     const W = 1080;
     const H = 1920;
     canvas.width = W;
     canvas.height = H;
 
     const theme = STORY_THEMES[themeId];
-    const fontFamily = '"Be Vietnam Pro", system-ui, -apple-system, sans-serif';
+    const fontFamily = resolveCanvasFontFamily();
 
     // 1. Nền trắng tinh khiết pha ánh xanh rất nhẹ phía trên
     const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
@@ -266,30 +327,53 @@ export function BduStoryBuilder({
     ctx.textBaseline = 'middle';
     ctx.fillText(cleanDate, pillX + pillW / 2, pillY + pillH / 2 + 1);
 
-    // 4. Headline 2 dòng cực lớn + 1 dòng phụ đề
+    // 4. Headline 2 dòng cực lớn (tự giảm cỡ chữ đồng đều, KHÔNG bóp méo ngang) + 1 dòng phụ đề thoáng
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    let cursorY = 235;
+    const maxTextW = W - 128; // 952px
+    let cursorY = 240;
 
-    if (headline1.trim()) {
+    const h1Text = headline1.trim();
+    const h2Text = headline2.trim();
+
+    // Tính cỡ chữ đồng bộ giữa 2 dòng headline để bố cục cân đối, đều mắt
+    let sharedHeadlineSize = 90;
+    if (h1Text) {
+      sharedHeadlineSize = Math.min(
+        sharedHeadlineSize,
+        measureFittedFontSize(ctx, h1Text, maxTextW, 90, 48, 800, fontFamily)
+      );
+    }
+    if (h2Text) {
+      sharedHeadlineSize = Math.min(
+        sharedHeadlineSize,
+        measureFittedFontSize(ctx, h2Text, maxTextW, 90, 48, 800, fontFamily)
+      );
+    }
+
+    const headlineLineHeight = Math.round(sharedHeadlineSize * 1.16);
+
+    if (h1Text) {
       ctx.fillStyle = theme.line1Color;
-      ctx.font = `800 84px ${fontFamily}`;
-      ctx.fillText(headline1.trim(), 64, cursorY, W - 128);
-      cursorY += 98;
+      ctx.font = `800 ${sharedHeadlineSize}px ${fontFamily}`;
+      ctx.fillText(h1Text, 64, cursorY);
+      cursorY += headlineLineHeight;
     }
 
-    if (headline2.trim()) {
+    if (h2Text) {
       ctx.fillStyle = theme.line2Color;
-      ctx.font = `800 84px ${fontFamily}`;
-      ctx.fillText(headline2.trim(), 64, cursorY, W - 128);
-      cursorY += 102;
+      ctx.font = `800 ${sharedHeadlineSize}px ${fontFamily}`;
+      ctx.fillText(h2Text, 64, cursorY);
+      cursorY += headlineLineHeight + 12;
     }
 
-    if (subtitle.trim()) {
+    const subText = subtitle.trim();
+    if (subText) {
+      const subSize = measureFittedFontSize(ctx, subText, maxTextW, 34, 22, 700, fontFamily);
       ctx.fillStyle = '#1E293B';
-      ctx.font = `700 34px ${fontFamily}`;
-      ctx.fillText(subtitle.trim(), 64, cursorY + 6, W - 128);
-      cursorY += 68;
+      ctx.font = `700 ${subSize}px ${fontFamily}`;
+      ctx.fillText(subText, 64, cursorY + 4);
+      cursorY += Math.round(subSize * 1.6) + 12;
     }
 
     // 5. Lưới 1–3 ảnh thật sự kiện bo góc viền trắng
@@ -342,13 +426,15 @@ export function BduStoryBuilder({
       drawCoverImage(ctx, loadedImgs[2], gridX + halfW + gap, gridY + topH + gap, halfW, botH, 26);
     }
 
-    // 6. Dòng tên Khoa / Đơn vị trên dải sóng vàng (chừa vùng xanh đáy cho nút "Xem thêm")
-    if (unitText.trim()) {
+    // 6. Dòng tên Khoa / Đơn vị trên dải sóng vàng (tự co cỡ chữ đồng đều, không bóp méo)
+    const cleanUnit = unitText.trim();
+    if (cleanUnit) {
+      const unitSize = measureFittedFontSize(ctx, cleanUnit, W - 120, 32, 22, 700, fontFamily);
       ctx.fillStyle = theme.footerTextColor;
-      ctx.font = `700 32px ${fontFamily}`;
+      ctx.font = `700 ${unitSize}px ${fontFamily}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(unitText.trim(), W / 2, 1552, W - 120);
+      ctx.fillText(cleanUnit, W / 2, 1552);
     }
   }, [themeId, dateText, headline1, headline2, subtitle, unitText, photos]);
 
