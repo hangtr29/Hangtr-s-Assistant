@@ -212,6 +212,7 @@ export function AiStudioClient() {
 
   // Image preview state (tải từ máy hoặc xuất từ Ghép khung Story BDU)
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(null);
+  const [isBuiltBduStory, setIsBuiltBduStory] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -438,6 +439,7 @@ export function AiStudioClient() {
     setErrorMsg(null);
     setSavedNotice(null);
     setUploadedPreviewUrl(null);
+    setIsBuiltBduStory(false);
     setSourcePanelOpen(true);
     setStoryBuilderOpen(false);
     setExtrasOpen(false);
@@ -450,6 +452,7 @@ export function AiStudioClient() {
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setUploadedPreviewUrl(reader.result);
+        setIsBuiltBduStory(false);
       }
     };
     reader.readAsDataURL(file);
@@ -1512,6 +1515,46 @@ export function AiStudioClient() {
 
             <div className="mx-auto w-full">
               {previewTab === 'story' ? (
+                isBuiltBduStory && activeMediaUrl ? (
+                  /* Hiển thị nguyên bản khung Story BDU chuẩn 9:16 không bị lớp tối hay chữ đè che mất */
+                  <div className="relative mx-auto flex aspect-[9/16] max-h-[560px] w-full max-w-[315px] flex-col justify-between overflow-hidden rounded-3xl border border-[#F5DDE5] bg-[#111110] shadow-md">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={activeMediaUrl}
+                      alt="Xem trước Story chuẩn BDU"
+                      className="h-full w-full object-cover"
+                    />
+
+                    <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1 rounded-full bg-black/55 p-1 text-white backdrop-blur-sm">
+                      <button
+                        type="button"
+                        onClick={() => setStoryBuilderOpen(true)}
+                        title="Chỉnh lại khung Story BDU"
+                        className="rounded-full px-2 py-1 text-[10px] font-semibold hover:bg-white/15"
+                      >
+                        Sửa khung
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUploadedPreviewUrl(null);
+                          setIsBuiltBduStory(false);
+                        }}
+                        title="Gỡ ảnh"
+                        className="rounded-full p-1 hover:bg-red-600"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="pointer-events-none absolute right-0 bottom-3 left-0 z-10 flex justify-center">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-1.5 text-xs font-bold text-[#1C1E21] shadow-md">
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        <span>Xem thêm</span>
+                      </span>
+                    </div>
+                  </div>
+                ) : (
                 <div className="relative mx-auto flex aspect-[9/16] max-h-[540px] w-full max-w-[305px] flex-col justify-between overflow-hidden rounded-3xl border border-[#F5DDE5] bg-[#1D2432] p-4 text-white shadow-md">
                   {activeMediaUrl ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -1561,7 +1604,10 @@ export function AiStudioClient() {
                       {activeMediaUrl ? (
                         <button
                           type="button"
-                          onClick={() => setUploadedPreviewUrl(null)}
+                          onClick={() => {
+                            setUploadedPreviewUrl(null);
+                            setIsBuiltBduStory(false);
+                          }}
                           title="Gỡ ảnh"
                           className="rounded-full bg-black/45 p-1.5 text-white backdrop-blur-sm hover:bg-red-600"
                         >
@@ -1585,6 +1631,7 @@ export function AiStudioClient() {
                     </div>
                   </div>
                 </div>
+                )
               ) : (
                 <div className="overflow-hidden rounded-2xl border border-[#E6DCE0] bg-[#FFFFFF] shadow-sm">
                   <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-2.5">
@@ -1724,7 +1771,10 @@ export function AiStudioClient() {
                 defaultDate={scheduledDate}
                 onExportDataUrl={(dataUrl) => {
                   setUploadedPreviewUrl(dataUrl);
+                  setIsBuiltBduStory(true);
                   setPreviewTab('story');
+                  setStoryBuilderOpen(false);
+                  setSavedNotice('Đã gắn khung Story BDU lên Xem trước.');
                 }}
                 onClose={() => setStoryBuilderOpen(false)}
               />
