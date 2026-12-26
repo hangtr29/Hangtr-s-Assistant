@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -9,9 +9,14 @@ import {
   CalendarDays,
   Building2,
   BarChart3,
+  Camera,
   Menu,
+  Trash2,
   X,
 } from 'lucide-react';
+
+const AVATAR_STORAGE_KEY = 'hangtr_admin_avatar_v1';
+const DEFAULT_AVATAR_URL = '/admin-avatar.jpg';
 
 interface NavItem {
   href: string;
@@ -45,18 +50,126 @@ const NAV_GROUPS: NavGroup[] = [
 export function Sidebar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(DEFAULT_AVATAR_URL);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(AVATAR_STORAGE_KEY);
+      if (saved === 'none') {
+        setAvatarUrl(null);
+      } else if (saved && saved.length > 0) {
+        setAvatarUrl(saved);
+      }
+    } catch {
+      // Ignore storage error
+    }
+  }, []);
+
+  function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') return;
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        const compressed = canvas.toDataURL('image/jpeg', 0.86);
+        setAvatarUrl(compressed);
+        try {
+          window.localStorage.setItem(AVATAR_STORAGE_KEY, compressed);
+        } catch {
+          // Ignore quota error
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  }
+
+  function handleRemoveAvatar() {
+    setAvatarUrl(null);
+    try {
+      window.localStorage.setItem(AVATAR_STORAGE_KEY, 'none');
+    } catch {
+      // Ignore storage error
+    }
+  }
 
   const adminProfileCard = (
     <div className="mx-3 mt-3 rounded-2xl border border-[#F5DDE5] bg-[#FFF8FA] p-3">
-      <div className="flex items-center gap-2.5">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E87AA4]/60 bg-[#FCEAF0] text-xs font-bold text-[#B83B6E]">
-          H
+      <input
+        ref={avatarInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleAvatarUpload}
+        className="hidden"
+      />
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => avatarInputRef.current?.click()}
+            title="Bấm để đổi ảnh đại diện"
+            className="group relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[#E87AA4]/60 bg-[#FCEAF0]"
+          >
+            {avatarUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={avatarUrl}
+                alt="Avatar Trần Thị Ngọc Hằng"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center text-xs font-bold text-[#B83B6E]">
+                H
+              </span>
+            )}
+            <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition group-hover:opacity-100">
+              <Camera className="h-3.5 w-3.5 text-white" />
+            </span>
+          </button>
+
+          <div className="min-w-0">
+            <p className="truncate text-xs font-bold text-[#2D2328]">Trần Thị Ngọc Hằng</p>
+            <span className="mt-0.5 inline-block rounded-full border border-[#F5DDE5] bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-medium text-[#7A636E]">
+              Admin Fanpage BDU
+            </span>
+          </div>
         </div>
-        <div className="min-w-0">
-          <p className="truncate text-xs font-bold text-[#2D2328]">Trần Thị Ngọc Hằng</p>
-          <span className="mt-0.5 inline-block rounded-full border border-[#F5DDE5] bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-medium text-[#7A636E]">
-            Admin Fanpage BDU
-          </span>
+
+        <div className="flex shrink-0 flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => avatarInputRef.current?.click()}
+            title="Tải ảnh đại diện mới"
+            aria-label="Tải ảnh đại diện mới"
+            className="flex h-6 w-6 items-center justify-center rounded-full border border-[#F5DDE5] bg-[#FFFFFF] text-[#7A636E] transition hover:text-[#E87AA4]"
+          >
+            <Camera className="h-3 w-3" />
+          </button>
+          {avatarUrl ? (
+            <button
+              type="button"
+              onClick={handleRemoveAvatar}
+              title="Xóa ảnh đại diện"
+              aria-label="Xóa ảnh đại diện"
+              className="flex h-6 w-6 items-center justify-center rounded-full border border-[#F5DDE5] bg-[#FFFFFF] text-[#7A636E] transition hover:text-red-500"
+            >
+              <Trash2 className="h-3 w-3" />
+            </button>
+          ) : null}
         </div>
       </div>
     </div>
