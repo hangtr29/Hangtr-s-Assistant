@@ -943,8 +943,13 @@ export function AiStudioClient() {
                 onClick={() => setSourcePanelOpen((prev) => !prev)}
                 className="min-w-0 flex-1 text-left"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-sm font-bold text-[#2D2328]">Nguồn bài &amp; Biên tập AI</h2>
+                  {sourceText.trim().length > 0 ? (
+                    <span className="rounded-full bg-[#FFF8FA] px-2 py-0.5 text-[10px] font-semibold text-[#7A636E] ring-1 ring-[#F5DDE5]">
+                      Gốc: {sourceText.trim().length} ký tự
+                    </span>
+                  ) : null}
                   {editingOriginTitle ? (
                     <span className="hidden max-w-[200px] truncate rounded-full bg-[#FCEAF0] px-2 py-0.5 text-[10px] font-semibold text-[#B83B6E] sm:inline-block">
                       {editingOriginTitle}
@@ -1231,9 +1236,34 @@ export function AiStudioClient() {
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-[#2D2328]">Nội dung bài viết (Caption)</h2>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {liveCaption ? (
-                  <span className="text-[11px] text-[#7A636E]">{liveCaption.length} ký tự</span>
+                  <span className="text-[11px] text-[#7A636E]">
+                    {liveCaption.length} ký tự
+                    {sourceText.trim().length > 0 ? (
+                      <>
+                        {' '}
+                        · Gốc {sourceText.trim().length}{' '}
+                        {(() => {
+                          const srcLen = sourceText.trim().length;
+                          const pct = Math.round(((liveCaption.length - srcLen) / srcLen) * 100);
+                          const sign = pct > 0 ? '+' : '';
+                          return (
+                            <span
+                              className={
+                                pct <= 0
+                                  ? 'font-semibold text-[#1E7A45]'
+                                  : 'font-semibold text-amber-700'
+                              }
+                            >
+                              ({sign}
+                              {pct}%)
+                            </span>
+                          );
+                        })()}
+                      </>
+                    ) : null}
+                  </span>
                 ) : null}
                 <button
                   type="button"
