@@ -143,8 +143,8 @@ export function Sidebar() {
 
           <div className="min-w-0">
             <p className="truncate text-xs font-bold text-[#2D2328]">Trần Thị Ngọc Hằng</p>
-            <span className="mt-0.5 inline-block rounded-full border border-[#F5DDE5] bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-medium text-[#7A636E]">
-              Admin Fanpage BDU
+            <span className="mt-0.5 inline-block rounded-full border border-[#F5DDE5] bg-[#FFFFFF] px-2.5 py-0.5 text-[10px] font-medium text-[#7A636E]">
+              Admin
             </span>
           </div>
         </div>
