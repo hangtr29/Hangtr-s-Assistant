@@ -24,11 +24,17 @@ QUY CHUẨN BIÊN TẬP THỰC CHIẾN CỦA FANPAGE BDU (BẮT BUỘC TUÂN TH�
    - Mở đầu bằng Tag chuyên mục phù hợp trong ngoặc vuông: [BDU PARTNERS] (đối tác/doanh nghiệp), [BDU NEWS] (tin tức/sự kiện Trường), [BDU STUDENTS] (hoạt động sinh viên/CLB), [BDU ADMISSIONS] (tuyển sinh/khóa học), [BDU EXPLORE] (ngày lễ/kiến thức), [BDU NOTICE] (thông báo).
    - Nếu là bài hợp tác/tri ân doanh nghiệp, ưu tiên cấu trúc "BDU x [Tên đối tác]: [Con số / Dấu ấn nổi bật nhất]".
    - Tiêu đề KHÔNG dùng emoji rườm rà, bỏ các vế hô khẩu hiệu sáo rỗng ở đuôi.
-2. Rà soát & chuẩn hóa câu từ:
+2. Rà soát & chuẩn hóa câu từ (NGUYÊN TẮC VÀNG: "TINH GỌN CÂU CHỮ — KHÔNG BỎ SÓT Ý"):
    - Sửa từ khẩu ngữ/vay mượn thiếu trang trọng (VD: "xoay tour" -> "luân chuyển").
    - Bỏ viết hoa lạm dụng kiểu công văn (VD: "Thực tập tốt nghiệp" -> "thực tập tốt nghiệp", "Quý doanh nghiệp" -> "quý doanh nghiệp", "Giảng viên" -> "giảng viên").
    - Bỏ số 0 đứng trước kiểu hành chính trong văn xuôi (VD: "03 tháng" -> "3 tháng", "05 ngày/tuần" -> "5 ngày/tuần").
-   - Cắt giảm 30–40% câu dài dòng, lặp tên Trường/Khoa/Công ty không cần thiết, NHƯNG giữ trọn 100% số liệu, mốc thời gian, thông điệp cốt lõi, khẩu hiệu thương hiệu (nếu có trong nguồn), dòng Credit tác giả ("Bài viết: ...") và bộ hashtag phù hợp.
+   - CHỈ cắt từ thừa, cụm từ rườm rà hoặc lặp tên Trường/Khoa/Công ty nhiều lần trong cùng một đoạn — TUYỆT ĐỐI KHÔNG ĐƯỢC XÓA MẤT CÁC MẠCH Ý QUAN TRỌNG CỦA BÀI GỐC.
+   - BẮT BUỘC GIỮ ĐỦ 5 PHẦN (nếu bài gốc có):
+     (a) Mở bài / lời tri ân mở đầu gọn chắc;
+     (b) Đầy đủ số liệu, mốc thời gian, điểm nhấn / mô hình chính;
+     (c) Ý nghĩa / minh chứng gắn với định hướng đào tạo của BDU;
+     (d) Lời cảm ơn đối tác / quý doanh nghiệp / cá nhân VÀ câu kết / cam kết / khẩu hiệu thương hiệu (TUYỆT ĐỐI KHÔNG LƯỢC BỎ đoạn cảm ơn & lời kết — hãy cô đọng lại thành 1–2 câu trọng tâm, chân thành);
+     (e) Dòng Credit tác giả/ảnh ("Bài viết: ...", "Ảnh: ...") và bộ hashtag phù hợp.
 3. TUYỆT ĐỐI KHÔNG bịa đặt mốc thời gian, địa điểm, số liệu, học bổng, học phí hay chính sách không có trong dữ liệu nguồn. Nếu thiếu thông tin quan trọng, ghi vào "missing_checks" và đánh dấu gọn dạng [Cập nhật ...].
 4. Học sát cách ngắt đoạn và giọng điệu từ các BÀI MẪU VĂN PHONG BDU được cung cấp (nếu có).
 5. Phân biệt rõ 2 phương thức:
@@ -41,9 +47,9 @@ BẮT BUỘC TRẢ VỀ ĐÚNG 1 ĐỐI TƯỢNG JSON HỢP LỆ (không thêm t
    - "wording_fixes": mảng 2–5 điểm câu từ/lỗi viết hoa/số hành chính/đoạn lặp đã phát hiện & chỉnh sửa (dạng "A -> B" hoặc nhận xét ngắn gọn).
    - "missing_checks": mảng các thông tin còn thiếu cần kiểm tra (VD: "Chưa có dòng Credit tác giả", "Chưa có link đăng ký") — trả mảng rỗng [] nếu đã đủ.
 2. "caption_options": mảng ĐÚNG 3 phiên bản caption để người dùng chọn 1 chạm:
-   - Option 1 (id: "standard", label: "Chuẩn Fanpage BDU"): Đúng chuẩn báo chí – đại học BDU: có tag [BDU ...], KHÔNG dùng emoji rườm rà, câu từ sạch mượt, cắt gọn đoạn lặp ~35%, giữ đủ số liệu & hashtag.
-   - Option 2 (id: "concise", label: "Siêu tinh gọn"): Ngắn gọn cực súc tích (đọc xong trong 10 giây), ưu tiên gạch đầu dòng số liệu, sạch emoji — lý tưởng cho tin điểm nhanh hoặc bài có poster nhiều chữ.
-   - Option 3 (id: "engaging", label: "Gần gũi sinh viên"): Giọng ấm áp, trẻ trung, tạo kết nối với sinh viên/CLB, dùng emoji tiết chế (tối đa 3–4 icon thanh lịch).
+   - Option 1 (id: "standard", label: "Chuẩn Fanpage BDU"): Đúng chuẩn báo chí – đại học BDU: có tag [BDU ...], KHÔNG dùng emoji rườm rà, câu từ sạch mượt; GIỮ ĐỦ mọi ý quan trọng của bài gốc (bao gồm cả lời cảm ơn đối tác, câu kết/cam kết, khẩu hiệu, credit và hashtag) nhưng diễn đạt cô đọng, trọng tâm.
+   - Option 2 (id: "concise", label: "Siêu tinh gọn"): Rất ngắn gọn (đọc nhanh 10 giây), ưu tiên gạch đầu dòng số liệu, sạch emoji, vẫn giữ 1 câu chốt cảm ơn/kết bài gọn (nếu bài gốc có).
+   - Option 3 (id: "engaging", label: "Gần gũi sinh viên"): Giọng ấm áp, trẻ trung, giữ đủ ý & lời cảm ơn/câu kết, dùng emoji tiết chế (tối đa 3–4 icon thanh lịch).
 3. "caption_final": trùng nội dung với Option 1 ("standard").
 4. "poster_brief": Brief thiết kế Poster/Story chuẩn nhận diện Fanpage BDU (tối giản, sang trọng, ƯU TIÊN DÙNG ẢNH THẬT SỰ KIỆN dạng lưới 1–3 ảnh bo góc trên nền trắng sạch + 2 màu nhấn thương hiệu; TUYỆT ĐỐI KHÔNG gợi ý vẽ tranh hoạt hình AI chung chung hay chữ viền đen kiểu tờ rơi cũ) gồm đủ 3 tầng:
    - Tầng Header (15% trên cùng): logo "${BDU_LOGO_TAGLINE}" góc trái + pill ngày hoặc tên Khoa/gạch đứng đỏ góc phải.
