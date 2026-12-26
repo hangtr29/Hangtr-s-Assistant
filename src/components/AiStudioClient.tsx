@@ -16,7 +16,6 @@ import {
   ClipboardCheck,
   Clock,
   Copy,
-  Download,
   ExternalLink,
   FolderOpen,
   Globe,
@@ -35,7 +34,6 @@ import {
   Sparkles,
   ThumbsUp,
   Upload,
-  Wand2,
   X,
 } from 'lucide-react';
 import type {
@@ -49,12 +47,9 @@ import type {
 } from '@/lib/db';
 import {
   BDU_ADMISSIONS_URL,
-  BDU_POSTER_PRESETS,
-  getBduPosterPreset,
   getTodayInVietnam,
   GOLDEN_SLOTS,
   STATUS_LABELS,
-  type PosterPresetId,
 } from '@/lib/bdu-rules';
 import { usePersistedDraft } from '@/lib/use-persisted-draft';
 import { emitRemindersUpdated, ReminderModal } from './ReminderModal';
@@ -93,23 +88,7 @@ interface AiIdeaItem {
 
 type OutputFormatMode = 'post' | 'story' | 'campaign';
 type PreviewTab = 'post' | 'story';
-type AspectRatio = '1:1' | '4:5' | '9:16' | '16:9';
-type PosterStyleMode = 'clean' | 'poster';
 type ExtraTab = 'poster' | 'story' | 'cta';
-
-interface GeneratedImageResult {
-  dataUrl: string;
-  mimeType: string;
-  model: string;
-  aspectRatio: AspectRatio;
-}
-
-const ASPECT_RATIO_OPTIONS: Array<{ value: AspectRatio; label: string }> = [
-  { value: '1:1', label: '1:1 (Post vuông)' },
-  { value: '4:5', label: '4:5 (Post dọc)' },
-  { value: '9:16', label: '9:16 (Story)' },
-  { value: '16:9', label: '16:9 (Cover)' },
-];
 
 interface AiStudioDraft extends Record<string, unknown> {
   editingContentId: string | null;
@@ -127,10 +106,6 @@ interface AiStudioDraft extends Record<string, unknown> {
   saveStatus: ContentStatus;
   scheduledDate: string;
   scheduledSlot: GoldenSlot | '';
-  imageAspectRatio: AspectRatio;
-  imageStyleMode: PosterStyleMode;
-  imagePreset: PosterPresetId;
-  imageCustomPrompt: string;
 }
 
 const INITIAL_DRAFT: AiStudioDraft = {
@@ -149,10 +124,6 @@ const INITIAL_DRAFT: AiStudioDraft = {
   saveStatus: 'editing',
   scheduledDate: '',
   scheduledSlot: '',
-  imageAspectRatio: '1:1',
-  imageStyleMode: 'clean',
-  imagePreset: 'admissions',
-  imageCustomPrompt: '',
 };
 
 const STORAGE_KEY = 'hangtr_draft_ai_studio_v1';
@@ -198,14 +169,9 @@ export function AiStudioClient() {
     saveStatus,
     scheduledDate,
     scheduledSlot,
-    imageAspectRatio,
-    imageStyleMode,
-    imagePreset,
-    imageCustomPrompt,
   } = draft;
 
   const effectiveType: ContentType = formatMode === 'story' ? 'story' : 'post';
-  const activePreset = getBduPosterPreset(imagePreset);
 
   // Faculties & resumable contents from Neon
   const [faculties, setFaculties] = useState<Faculty[]>([]);
@@ -236,7 +202,6 @@ export function AiStudioClient() {
   // Progressive disclosure UI states
   const [sourcePanelOpen, setSourcePanelOpen] = useState(true);
   const [advancedFieldsOpen, setAdvancedFieldsOpen] = useState(false);
-  const [aiImagePanelOpen, setAiImagePanelOpen] = useState(false);
   const [storyBuilderOpen, setStoryBuilderOpen] = useState(false);
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(true);
@@ -245,10 +210,7 @@ export function AiStudioClient() {
   const [previewTab, setPreviewTab] = useState<PreviewTab>('post');
   const [expandPreviewCaption, setExpandPreviewCaption] = useState(false);
 
-  // Image state (local upload or AI-generated)
-  const [generatingImage, setGeneratingImage] = useState(false);
-  const [imageErrorMsg, setImageErrorMsg] = useState<string | null>(null);
-  const [generatedImage, setGeneratedImage] = useState<GeneratedImageResult | null>(null);
+  // Image preview state (tải từ máy hoặc xuất từ Ghép khung Story BDU)
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -338,7 +300,6 @@ export function AiStudioClient() {
         saveStatus: item.status === 'published' ? 'editing' : item.status,
         scheduledDate: item.scheduled_date ?? '',
         scheduledSlot: item.scheduled_slot ?? '',
-        imageAspectRatio: item.type === 'story' ? '9:16' : '1:1',
       });
       setSourcePanelOpen(!hasExistingOutput);
       setErrorMsg(null);
@@ -433,7 +394,7 @@ export function AiStudioClient() {
   ]);
 
   const selectedFaculty = faculties.find((f) => String(f.id) === facultyId) ?? null;
-  const activeMediaUrl = generatedImage?.dataUrl || uploadedPreviewUrl || null;
+  const activeMediaUrl = uploadedPreviewUrl || null;
   const liveCaption = output?.caption_final ?? '';
   const liveStoryText = output?.story_text ?? '';
 
@@ -459,7 +420,6 @@ export function AiStudioClient() {
         (nextMode === 'story' || nextMode === 'campaign') && !ctaUrl.trim()
           ? BDU_ADMISSIONS_URL
           : ctaUrl,
-      imageAspectRatio: nextMode === 'story' ? '9:16' : '1:1',
     });
   }
 
@@ -477,11 +437,9 @@ export function AiStudioClient() {
     clearDraft();
     setErrorMsg(null);
     setSavedNotice(null);
-    setGeneratedImage(null);
     setUploadedPreviewUrl(null);
-    setImageErrorMsg(null);
     setSourcePanelOpen(true);
-    setAiImagePanelOpen(false);
+    setStoryBuilderOpen(false);
     setExtrasOpen(false);
   }
 
@@ -492,8 +450,6 @@ export function AiStudioClient() {
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setUploadedPreviewUrl(reader.result);
-        setGeneratedImage(null);
-        setImageErrorMsg(null);
       }
     };
     reader.readAsDataURL(file);
@@ -600,61 +556,6 @@ export function AiStudioClient() {
     } finally {
       setGenerating(false);
     }
-  }
-
-  async function handleGenerateImage() {
-    const brief = output?.poster_brief?.trim() || '';
-    if (!brief && !title.trim() && !imageCustomPrompt.trim()) {
-      setImageErrorMsg('Vui lòng có tiêu đề, brief poster hoặc mô tả ảnh trước khi tạo.');
-      return;
-    }
-
-    setGeneratingImage(true);
-    setImageErrorMsg(null);
-
-    try {
-      const res = await fetch('/api/ai/generate-image', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: title.trim(),
-          poster_brief: brief,
-          custom_prompt: imageCustomPrompt.trim(),
-          aspect_ratio: imageAspectRatio,
-          style_mode: imageStyleMode,
-          preset: imagePreset,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setImageErrorMsg(data.error || 'Không thể tạo ảnh bằng AI.');
-        return;
-      }
-      setGeneratedImage(data as GeneratedImageResult);
-      setUploadedPreviewUrl(null);
-    } catch {
-      setImageErrorMsg('Lỗi kết nối tới máy chủ tạo ảnh AI.');
-    } finally {
-      setGeneratingImage(false);
-    }
-  }
-
-  function handleDownloadImage() {
-    if (!generatedImage) return;
-    const ext = generatedImage.mimeType.includes('jpeg') ? 'jpg' : 'png';
-    const slug = (title.trim() || 'poster-bdu')
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 40);
-    const link = document.createElement('a');
-    link.href = generatedImage.dataUrl;
-    link.download = `bdu-${slug || 'poster'}-${generatedImage.aspectRatio.replace(':', 'x')}.${ext}`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   }
 
   async function handleCopy(field: CopyField, value: string) {
@@ -1571,10 +1472,7 @@ export function AiStudioClient() {
               <div className="inline-flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    setStoryBuilderOpen((prev) => !prev);
-                    setAiImagePanelOpen(false);
-                  }}
+                  onClick={() => setStoryBuilderOpen((prev) => !prev)}
                   className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition ${
                     storyBuilderOpen
                       ? 'border-[#E87AA4] bg-[#E87AA4] text-white'
@@ -1654,19 +1552,16 @@ export function AiStudioClient() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setAiImagePanelOpen((prev) => !prev)}
-                        title="Tạo ảnh nền bằng AI"
+                        onClick={() => setStoryBuilderOpen((prev) => !prev)}
+                        title="Ghép khung Story BDU"
                         className="rounded-full bg-[#E87AA4] p-1.5 text-white shadow hover:bg-[#D96592]"
                       >
-                        <Wand2 className="h-3.5 w-3.5" />
+                        <ImageIcon className="h-3.5 w-3.5" />
                       </button>
                       {activeMediaUrl ? (
                         <button
                           type="button"
-                          onClick={() => {
-                            setGeneratedImage(null);
-                            setUploadedPreviewUrl(null);
-                          }}
+                          onClick={() => setUploadedPreviewUrl(null)}
                           title="Gỡ ảnh"
                           className="rounded-full bg-black/45 p-1.5 text-white backdrop-blur-sm hover:bg-red-600"
                         >
@@ -1738,12 +1633,7 @@ export function AiStudioClient() {
                   </div>
 
                   <div className="group relative bg-[#F5F2F4]">
-                    {generatingImage ? (
-                      <div className="flex aspect-square max-h-[340px] w-full flex-col items-center justify-center gap-2 text-xs text-[#7A636E]">
-                        <Loader2 className="h-7 w-7 animate-spin text-[#E87AA4]" />
-                        <span>Đang tạo ảnh Poster BDU...</span>
-                      </div>
-                    ) : activeMediaUrl ? (
+                    {activeMediaUrl ? (
                       <>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
@@ -1762,28 +1652,15 @@ export function AiStudioClient() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setAiImagePanelOpen((prev) => !prev)}
+                            onClick={() => setStoryBuilderOpen((prev) => !prev)}
                             className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold hover:bg-white/15"
                           >
-                            <Wand2 className="h-3 w-3" />
-                            <span>AI</span>
+                            <ImageIcon className="h-3 w-3" />
+                            <span>Khung Story</span>
                           </button>
-                          {generatedImage ? (
-                            <button
-                              type="button"
-                              onClick={handleDownloadImage}
-                              title="Tải ảnh PNG"
-                              className="rounded-lg p-1 hover:bg-white/15"
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                            </button>
-                          ) : null}
                           <button
                             type="button"
-                            onClick={() => {
-                              setGeneratedImage(null);
-                              setUploadedPreviewUrl(null);
-                            }}
+                            onClick={() => setUploadedPreviewUrl(null)}
                             title="Gỡ ảnh"
                             className="rounded-lg p-1 hover:bg-red-500/80"
                           >
@@ -1797,7 +1674,7 @@ export function AiStudioClient() {
                           <ImageIcon className="h-5 w-5" />
                         </div>
                         <p className="text-xs font-medium text-[#7A636E]">
-                          Thêm ảnh minh họa hoặc tạo Poster trực tiếp tại đây
+                          Tải ảnh sự kiện lên để xem trước hoặc ghép khung Story chuẩn BDU
                         </p>
                         <div className="flex flex-wrap items-center justify-center gap-2">
                           <button
@@ -1810,11 +1687,11 @@ export function AiStudioClient() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setAiImagePanelOpen((prev) => !prev)}
+                            onClick={() => setStoryBuilderOpen((prev) => !prev)}
                             className="inline-flex items-center gap-1.5 rounded-xl bg-[#E87AA4] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#D96592]"
                           >
-                            <Wand2 className="h-3.5 w-3.5" />
-                            <span>Tạo ảnh bằng AI</span>
+                            <ImageIcon className="h-3.5 w-3.5" />
+                            <span>Ghép khung Story BDU</span>
                           </button>
                         </div>
                       </div>
@@ -1847,113 +1724,10 @@ export function AiStudioClient() {
                 defaultDate={scheduledDate}
                 onExportDataUrl={(dataUrl) => {
                   setUploadedPreviewUrl(dataUrl);
-                  setGeneratedImage(null);
                   setPreviewTab('story');
                 }}
                 onClose={() => setStoryBuilderOpen(false)}
               />
-            ) : null}
-
-            {aiImagePanelOpen ? (
-              <div className="mt-3 space-y-2.5 rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] p-3.5 shadow-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2D2328]">
-                    <Wand2 className="h-3.5 w-3.5 text-[#E87AA4]" />
-                    <span>Tạo ảnh Poster chuẩn BDU</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setAiImagePanelOpen(false)}
-                    aria-label="Đóng khung tạo ảnh"
-                    className="rounded-lg p-1 text-[#7A636E] hover:bg-[#FCEAF0]"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <select
-                    aria-label="Phong cách BDU"
-                    value={imagePreset}
-                    onChange={(e) =>
-                      updateDraft({ imagePreset: e.target.value as PosterPresetId })
-                    }
-                    className="rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2 py-1.5 text-[11px] font-semibold text-[#2D2328]"
-                  >
-                    {BDU_POSTER_PRESETS.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {preset.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    aria-label="Tỉ lệ ảnh"
-                    value={imageAspectRatio}
-                    onChange={(e) =>
-                      updateDraft({ imageAspectRatio: e.target.value as AspectRatio })
-                    }
-                    className="rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2 py-1.5 text-[11px] font-semibold text-[#2D2328]"
-                  >
-                    {ASPECT_RATIO_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    aria-label="Chế độ chữ trên ảnh"
-                    value={imageStyleMode}
-                    onChange={(e) =>
-                      updateDraft({ imageStyleMode: e.target.value as PosterStyleMode })
-                    }
-                    className="rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2 py-1.5 text-[11px] font-semibold text-[#2D2328]"
-                  >
-                    <option value="clean">Nền sạch (Canva)</option>
-                    <option value="poster">Bố cục Poster</option>
-                  </select>
-                </div>
-
-                <p className="text-[11px] text-[#7A636E]">{activePreset.paletteSummary}</p>
-
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={imageCustomPrompt}
-                    onChange={(e) => updateDraft({ imageCustomPrompt: e.target.value })}
-                    placeholder="Gợi ý thêm (VD: 3D hoạt hình, sinh viên năng động...)"
-                    className="min-w-0 flex-1 rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={generatingImage}
-                    onClick={handleGenerateImage}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#E87AA4] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#D96592] disabled:opacity-60"
-                  >
-                    {generatingImage ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Wand2 className="h-3.5 w-3.5" />
-                    )}
-                    <span>Tạo ảnh</span>
-                  </button>
-                </div>
-
-                {imageErrorMsg ? (
-                  <div className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
-                    <span className="truncate">{imageErrorMsg}</span>
-                    <button
-                      type="button"
-                      disabled={generatingImage}
-                      onClick={handleGenerateImage}
-                      className="shrink-0 font-semibold underline hover:opacity-80 disabled:opacity-50"
-                    >
-                      Thử lại
-                    </button>
-                  </div>
-                ) : null}
-              </div>
             ) : null}
           </div>
         </aside>
