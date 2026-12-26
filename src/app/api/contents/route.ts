@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  ensureContentColumns,
   hasDatabaseUrl,
+  normalizeTextField,
   sql,
   type Content,
+  type ContentCaptionOption,
+  type ContentEditorialReview,
   type ContentMethod,
   type ContentStatus,
   type ContentType,
@@ -20,6 +24,19 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+function parseJsonField<T>(val: unknown): T | null {
+  if (val == null) return null;
+  if (typeof val === 'string') {
+    try {
+      return JSON.parse(val) as T;
+    } catch {
+      return null;
+    }
+  }
+  if (typeof val === 'object') return val as T;
+  return null;
+}
+
 function normalizeContentRow(row: Record<string, unknown>): Content {
   return {
     id: row.id as Content['id'],
@@ -31,7 +48,12 @@ function normalizeContentRow(row: Record<string, unknown>): Content {
     source_url: row.source_url != null ? String(row.source_url) : null,
     cta_url: row.cta_url != null ? String(row.cta_url) : null,
     caption_final: row.caption_final != null ? String(row.caption_final) : null,
-    poster_brief: row.poster_brief != null ? String(row.poster_brief) : null,
+    poster_brief: normalizeTextField(row.poster_brief),
+    story_text: normalizeTextField(row.story_text),
+    cta_suggestion: normalizeTextField(row.cta_suggestion),
+    caption_options: parseJsonField<ContentCaptionOption[]>(row.caption_options),
+    editorial_review: parseJsonField<ContentEditorialReview>(row.editorial_review),
+    reference_caption: normalizeTextField(row.reference_caption),
     status: (row.status as ContentStatus) ?? 'idea',
     scheduled_date: normalizeDateValue(row.scheduled_date),
     scheduled_slot: (row.scheduled_slot as GoldenSlot | null) ?? null,
@@ -54,6 +76,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    await ensureContentColumns();
     const { searchParams } = request.nextUrl;
     const rawDate = searchParams.get('date');
     const rawStatus = searchParams.get('status');
@@ -96,7 +119,12 @@ interface CreateContentPayload {
   source_url?: string | null;
   cta_url?: string | null;
   caption_final?: string | null;
-  poster_brief?: string | null;
+  poster_brief?: unknown;
+  story_text?: unknown;
+  cta_suggestion?: unknown;
+  caption_options?: ContentCaptionOption[] | null;
+  editorial_review?: ContentEditorialReview | null;
+  reference_caption?: string | null;
   status?: ContentStatus;
   scheduled_date?: string | null;
   scheduled_slot?: GoldenSlot | null;
@@ -114,6 +142,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    await ensureContentColumns();
     const body = (await request.json()) as CreateContentPayload;
     const title = typeof body.title === 'string' ? body.title.trim() : '';
 
@@ -181,7 +210,18 @@ export async function POST(request: NextRequest) {
     const sourceUrl = body.source_url?.trim() || null;
     const ctaUrl = body.cta_url?.trim() || null;
     const captionFinal = body.caption_final?.trim() || null;
-    const posterBrief = body.poster_brief?.trim() || null;
+    const posterBrief = normalizeTextField(body.poster_brief);
+    const storyText = normalizeTextField(body.story_text);
+    const ctaSuggestion = normalizeTextField(body.cta_suggestion);
+    const captionOptionsJson =
+      Array.isArray(body.caption_options) && body.caption_options.length > 0
+        ? JSON.stringify(body.caption_options)
+        : null;
+    const editorialReviewJson =
+      body.editorial_review && typeof body.editorial_review === 'object'
+        ? JSON.stringify(body.editorial_review)
+        : null;
+    const referenceCaption = body.reference_caption?.trim() || null;
     const mediaUrl = body.media_url?.trim() || null;
     const contactPerson = body.contact_person?.trim() || null;
 
@@ -196,6 +236,11 @@ export async function POST(request: NextRequest) {
         cta_url,
         caption_final,
         poster_brief,
+        story_text,
+        cta_suggestion,
+        caption_options,
+        editorial_review,
+        reference_caption,
         status,
         scheduled_date,
         scheduled_slot,
@@ -212,6 +257,11 @@ export async function POST(request: NextRequest) {
         ${ctaUrl},
         ${captionFinal},
         ${posterBrief},
+        ${storyText},
+        ${ctaSuggestion},
+        ${captionOptionsJson}::jsonb,
+        ${editorialReviewJson}::jsonb,
+        ${referenceCaption},
         ${status},
         ${scheduledDate},
         ${scheduledSlot},

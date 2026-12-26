@@ -19,6 +19,19 @@ export interface Faculty {
   created_at: string;
 }
 
+export interface ContentCaptionOption {
+  id: 'standard' | 'concise' | 'engaging';
+  label: string;
+  description: string;
+  content: string;
+}
+
+export interface ContentEditorialReview {
+  key_points: string[];
+  wording_fixes: string[];
+  missing_checks: string[];
+}
+
 export interface Content {
   id: EntityId;
   title: string;
@@ -30,6 +43,11 @@ export interface Content {
   cta_url: string | null;
   caption_final: string | null;
   poster_brief: string | null;
+  story_text?: string | null;
+  cta_suggestion?: string | null;
+  caption_options?: ContentCaptionOption[] | null;
+  editorial_review?: ContentEditorialReview | null;
+  reference_caption?: string | null;
   status: ContentStatus;
   scheduled_date: string | null;
   scheduled_slot: GoldenSlot | null;
@@ -104,23 +122,74 @@ export const sql: NeonQueryFunction<false, false> = new Proxy(sqlProxyTarget, {
   },
 });
 
-let reminderColumnsEnsured = false;
+let contentColumnsEnsured = false;
 
 /**
- * Tự động bổ sung các cột ưu tiên & nhắc hẹn vào bảng contents trên Neon nếu chưa tồn tại.
+ * Chuẩn hoá các trường văn bản (như poster_brief, story_text, cta_suggestion)
+ * tránh lỗi "[object Object]" khi DB trả về JSONB hoặc AI trả về object thay vì string.
  */
-export async function ensureReminderColumns(): Promise<void> {
-  if (reminderColumnsEnsured || !hasDatabaseUrl()) return;
+export function normalizeTextField(value: unknown): string | null {
+  if (value == null) return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === '[object Object]') return null;
+    // Nếu chuỗi là JSON object được stringify, format lại cho dễ đọc
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed === 'object') {
+          return normalizeTextField(parsed);
+        }
+      } catch {
+        // Giữ nguyên chuỗi gốc
+      }
+    }
+    return trimmed;
+  }
+  if (Array.isArray(value)) {
+    const lines = value
+      .map((item) => normalizeTextField(item))
+      .filter((s): s is string => Boolean(s));
+    return lines.length > 0 ? lines.join('\n') : null;
+  }
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .map(([k, v]) => {
+        const text = normalizeTextField(v);
+        return text ? `• ${k}: ${text}` : null;
+      })
+      .filter((s): s is string => Boolean(s));
+    return entries.length > 0 ? entries.join('\n') : null;
+  }
+  const str = String(value).trim();
+  return str && str !== '[object Object]' ? str : null;
+}
+
+/**
+ * Tự động bổ sung các cột mở rộng (ưu tiên, nhắc hẹn, story_text, cta_suggestion,
+ * caption_options, editorial_review, reference_caption) vào bảng contents trên Neon nếu chưa có.
+ */
+export async function ensureContentColumns(): Promise<void> {
+  if (contentColumnsEnsured || !hasDatabaseUrl()) return;
   try {
     await sql`
       ALTER TABLE contents
         ADD COLUMN IF NOT EXISTS priority VARCHAR(20) DEFAULT 'normal',
         ADD COLUMN IF NOT EXISTS reminder_at TIMESTAMPTZ NULL,
         ADD COLUMN IF NOT EXISTS deadline_at TIMESTAMPTZ NULL,
-        ADD COLUMN IF NOT EXISTS reminder_note TEXT NULL
+        ADD COLUMN IF NOT EXISTS reminder_note TEXT NULL,
+        ADD COLUMN IF NOT EXISTS story_text TEXT NULL,
+        ADD COLUMN IF NOT EXISTS cta_suggestion TEXT NULL,
+        ADD COLUMN IF NOT EXISTS caption_options JSONB NULL,
+        ADD COLUMN IF NOT EXISTS editorial_review JSONB NULL,
+        ADD COLUMN IF NOT EXISTS reference_caption TEXT NULL
     `;
-    reminderColumnsEnsured = true;
+    contentColumnsEnsured = true;
   } catch (err) {
-    console.warn('[ensureReminderColumns] Không thể tự động ALTER TABLE:', err);
+    console.warn('[ensureContentColumns] Không thể tự động ALTER TABLE:', err);
   }
+}
+
+export async function ensureReminderColumns(): Promise<void> {
+  return ensureContentColumns();
 }

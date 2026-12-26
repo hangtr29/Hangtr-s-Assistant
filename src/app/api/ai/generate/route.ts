@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI, Type } from '@google/genai';
-import { hasDatabaseUrl, sql, type ContentMethod, type ContentType } from '@/lib/db';
+import {
+  hasDatabaseUrl,
+  normalizeTextField,
+  sql,
+  type ContentMethod,
+  type ContentType,
+} from '@/lib/db';
 import {
   BDU_ADDRESS,
   BDU_ADMISSIONS_URL,
@@ -449,9 +455,9 @@ Hãy rà soát câu từ, rút ý chính và trả về đúng JSON gồm: edito
       caption_final: captionFinal,
       caption_options: normalizedOptions,
       editorial_review: editorialReview,
-      poster_brief: String(parsed.poster_brief ?? '').trim(),
-      story_text: String(parsed.story_text ?? '').trim(),
-      cta_suggestion: String(parsed.cta_suggestion ?? '').trim(),
+      poster_brief: normalizeTextField(parsed.poster_brief) ?? '',
+      story_text: normalizeTextField(parsed.story_text) ?? '',
+      cta_suggestion: normalizeTextField(parsed.cta_suggestion) ?? '',
       styleSamplesUsed: styleSamples.length,
       model: usedModel,
     };

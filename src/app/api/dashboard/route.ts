@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  ensureContentColumns,
   hasDatabaseUrl,
+  normalizeTextField,
   sql,
   type Content,
   type ContentStatus,
@@ -32,7 +34,9 @@ function normalizeContentRow(row: Record<string, unknown>): Content {
     source_url: row.source_url != null ? String(row.source_url) : null,
     cta_url: row.cta_url != null ? String(row.cta_url) : null,
     caption_final: row.caption_final != null ? String(row.caption_final) : null,
-    poster_brief: row.poster_brief != null ? String(row.poster_brief) : null,
+    poster_brief: normalizeTextField(row.poster_brief),
+    story_text: normalizeTextField(row.story_text),
+    cta_suggestion: normalizeTextField(row.cta_suggestion),
     status: (row.status as ContentStatus) ?? 'idea',
     scheduled_date: normalizeDateValue(row.scheduled_date),
     scheduled_slot: (row.scheduled_slot as GoldenSlot | null) ?? null,
@@ -58,6 +62,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    await ensureContentColumns();
     const today = getTodayInVietnam();
     const rawDate = request.nextUrl.searchParams.get('date');
     const selectedDate = rawDate && isValidDateString(rawDate) ? rawDate : today;

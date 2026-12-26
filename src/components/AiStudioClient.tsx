@@ -352,7 +352,24 @@ export function AiStudioClient() {
 
   const applyContentToDraft = useCallback(
     (item: Content) => {
-      const hasExistingOutput = Boolean(item.caption_final || item.poster_brief);
+      const hasExistingOutput = Boolean(
+        item.caption_final ||
+          item.poster_brief ||
+          item.story_text ||
+          item.cta_suggestion ||
+          (item.caption_options && item.caption_options.length > 0)
+      );
+      const savedBrief =
+        item.poster_brief && item.poster_brief !== '[object Object]' ? item.poster_brief : '';
+      const savedStory =
+        item.story_text && item.story_text !== '[object Object]' ? item.story_text : '';
+      const savedCta =
+        item.cta_suggestion && item.cta_suggestion !== '[object Object]'
+          ? item.cta_suggestion
+          : item.cta_url
+            ? `Xem thêm: ${item.cta_url}`
+            : '';
+
       updateDraft({
         editingContentId: String(item.id),
         editingOriginTitle: item.title,
@@ -360,7 +377,7 @@ export function AiStudioClient() {
         formatMode: item.type === 'story' ? 'story' : 'post',
         title: item.title,
         source_text: item.source_text ?? '',
-        reference_caption: '',
+        reference_caption: item.reference_caption ?? '',
         source_url: item.source_url ?? '',
         cta_url: item.cta_url ?? '',
         faculty_id: item.faculty_id != null ? String(item.faculty_id) : '',
@@ -368,9 +385,14 @@ export function AiStudioClient() {
         output: hasExistingOutput
           ? {
               caption_final: item.caption_final ?? '',
-              poster_brief: item.poster_brief ?? '',
-              story_text: '',
-              cta_suggestion: item.cta_url ? `Xem thêm: ${item.cta_url}` : '',
+              caption_options:
+                Array.isArray(item.caption_options) && item.caption_options.length > 0
+                  ? item.caption_options
+                  : undefined,
+              editorial_review: item.editorial_review ?? undefined,
+              poster_brief: savedBrief,
+              story_text: savedStory,
+              cta_suggestion: savedCta,
               styleSamplesUsed: 0,
               model: 'saved',
             }
@@ -379,9 +401,13 @@ export function AiStudioClient() {
         scheduledDate: item.scheduled_date ?? '',
         scheduledSlot: item.scheduled_slot ?? '',
       });
+      if (item.media_url) {
+        setUploadedPreviewUrl(item.media_url);
+        setIsBuiltBduStory(item.type === 'story');
+      }
       setSourcePanelOpen(!hasExistingOutput);
       setErrorMsg(null);
-      setSavedNotice(`Đã chuyển ý tưởng "${item.title}" sang AI Studio.`);
+      setSavedNotice(`Đã mở bài "${item.title}" từ Neon DB.`);
     },
     [updateDraft]
   );
@@ -686,11 +712,20 @@ export function AiStudioClient() {
       source_text: sourceText.trim() || null,
       source_url: sourceUrl.trim() || null,
       cta_url: ctaUrl.trim() || null,
-      caption_final:
-        (formatMode === 'story' || formatMode === 'campaign') && output?.story_text
-          ? `${captionToSave}\n\n[Story]\n${output.story_text}`.trim()
-          : captionToSave || null,
-      poster_brief: output?.poster_brief || null,
+      caption_final: captionToSave || null,
+      poster_brief: output?.poster_brief?.trim() || null,
+      story_text: output?.story_text?.trim() || null,
+      cta_suggestion: output?.cta_suggestion?.trim() || null,
+      caption_options:
+        output?.caption_options && output.caption_options.length > 0
+          ? output.caption_options
+          : null,
+      editorial_review: output?.editorial_review ?? null,
+      reference_caption: referenceCaption.trim() || null,
+      media_url:
+        uploadedPreviewUrl && uploadedPreviewUrl.length <= 2_500_000
+          ? uploadedPreviewUrl
+          : null,
       contact_person: contactPerson.trim() || null,
       status: options.targetStatus,
       scheduled_date: finalDate,

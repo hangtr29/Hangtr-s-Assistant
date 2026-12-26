@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  ensureContentColumns,
   hasDatabaseUrl,
+  normalizeTextField,
   sql,
   type Content,
+  type ContentCaptionOption,
+  type ContentEditorialReview,
   type ContentMethod,
   type ContentStatus,
   type ContentType,
@@ -20,6 +24,19 @@ import {
 
 export const dynamic = 'force-dynamic';
 
+function parseJsonField<T>(val: unknown): T | null {
+  if (val == null) return null;
+  if (typeof val === 'string') {
+    try {
+      return JSON.parse(val) as T;
+    } catch {
+      return null;
+    }
+  }
+  if (typeof val === 'object') return val as T;
+  return null;
+}
+
 function normalizeContentRow(row: Record<string, unknown>): Content {
   return {
     id: row.id as Content['id'],
@@ -31,7 +48,12 @@ function normalizeContentRow(row: Record<string, unknown>): Content {
     source_url: row.source_url != null ? String(row.source_url) : null,
     cta_url: row.cta_url != null ? String(row.cta_url) : null,
     caption_final: row.caption_final != null ? String(row.caption_final) : null,
-    poster_brief: row.poster_brief != null ? String(row.poster_brief) : null,
+    poster_brief: normalizeTextField(row.poster_brief),
+    story_text: normalizeTextField(row.story_text),
+    cta_suggestion: normalizeTextField(row.cta_suggestion),
+    caption_options: parseJsonField<ContentCaptionOption[]>(row.caption_options),
+    editorial_review: parseJsonField<ContentEditorialReview>(row.editorial_review),
+    reference_caption: normalizeTextField(row.reference_caption),
     status: (row.status as ContentStatus) ?? 'idea',
     scheduled_date: normalizeDateValue(row.scheduled_date),
     scheduled_slot: (row.scheduled_slot as GoldenSlot | null) ?? null,
@@ -56,7 +78,12 @@ interface PatchContentPayload {
   source_url?: string | null;
   cta_url?: string | null;
   caption_final?: string | null;
-  poster_brief?: string | null;
+  poster_brief?: unknown;
+  story_text?: unknown;
+  cta_suggestion?: unknown;
+  caption_options?: ContentCaptionOption[] | null;
+  editorial_review?: ContentEditorialReview | null;
+  reference_caption?: string | null;
   status?: ContentStatus;
   scheduled_date?: string | null;
   scheduled_slot?: GoldenSlot | null;
@@ -76,6 +103,7 @@ export async function PATCH(
   }
 
   try {
+    await ensureContentColumns();
     const { id } = await context.params;
     const body = (await request.json()) as PatchContentPayload;
 
@@ -134,13 +162,36 @@ export async function PATCH(
     const nextCaption =
       body.caption_final === undefined ? existing.caption_final : body.caption_final?.trim() || null;
     const nextBrief =
-      body.poster_brief === undefined ? existing.poster_brief : body.poster_brief?.trim() || null;
+      body.poster_brief === undefined ? existing.poster_brief : normalizeTextField(body.poster_brief);
+    const nextStoryText =
+      body.story_text === undefined ? existing.story_text ?? null : normalizeTextField(body.story_text);
+    const nextCtaSuggestion =
+      body.cta_suggestion === undefined
+        ? existing.cta_suggestion ?? null
+        : normalizeTextField(body.cta_suggestion);
+    const nextCaptionOptions =
+      body.caption_options === undefined ? existing.caption_options ?? null : body.caption_options;
+    const nextEditorialReview =
+      body.editorial_review === undefined ? existing.editorial_review ?? null : body.editorial_review;
+    const nextReferenceCaption =
+      body.reference_caption === undefined
+        ? existing.reference_caption ?? null
+        : body.reference_caption?.trim() || null;
     const nextContact =
       body.contact_person === undefined
         ? existing.contact_person
         : body.contact_person?.trim() || null;
     const nextMediaUrl =
       body.media_url === undefined ? existing.media_url : body.media_url?.trim() || null;
+
+    const nextCaptionOptionsJson =
+      Array.isArray(nextCaptionOptions) && nextCaptionOptions.length > 0
+        ? JSON.stringify(nextCaptionOptions)
+        : null;
+    const nextEditorialReviewJson =
+      nextEditorialReview && typeof nextEditorialReview === 'object'
+        ? JSON.stringify(nextEditorialReview)
+        : null;
 
     // Kiểm tra hạn mức 3 Post/ngày nếu là bài Post ở trạng thái hoạt động có ngày đăng
     if (nextType === 'post' && nextStatus !== 'idea' && nextDate) {
@@ -176,6 +227,11 @@ export async function PATCH(
           cta_url = ${nextCtaUrl},
           caption_final = ${nextCaption},
           poster_brief = ${nextBrief},
+          story_text = ${nextStoryText},
+          cta_suggestion = ${nextCtaSuggestion},
+          caption_options = ${nextCaptionOptionsJson}::jsonb,
+          editorial_review = ${nextEditorialReviewJson}::jsonb,
+          reference_caption = ${nextReferenceCaption},
           status = ${nextStatus},
           scheduled_date = ${nextDate},
           scheduled_slot = ${nextSlot},
