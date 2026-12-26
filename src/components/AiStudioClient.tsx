@@ -1061,26 +1061,44 @@ export function AiStudioClient() {
                   <button
                     type="button"
                     onClick={() => updateDraft({ method: 'event' })}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`flex flex-col items-center justify-center rounded-lg px-2.5 py-2 text-center transition ${
                       method === 'event'
                         ? 'bg-[#E87AA4] text-white shadow-sm'
                         : 'text-[#7A636E] hover:text-[#2D2328]'
                     }`}
                   >
-                    <Megaphone className="h-3.5 w-3.5" />
-                    <span>Sự kiện / Thông báo</span>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold">
+                      <Megaphone className="h-3.5 w-3.5 shrink-0" />
+                      <span>Viết mới từ thông tin gốc</span>
+                    </span>
+                    <span
+                      className={`mt-0.5 text-[10px] font-normal ${
+                        method === 'event' ? 'text-white/85' : 'text-[#7A636E]'
+                      }`}
+                    >
+                      Tờ trình, thông báo, sự kiện Trường
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => updateDraft({ method: 'faculty' })}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`flex flex-col items-center justify-center rounded-lg px-2.5 py-2 text-center transition ${
                       method === 'faculty'
                         ? 'bg-[#E87AA4] text-white shadow-sm'
                         : 'text-[#7A636E] hover:text-[#2D2328]'
                     }`}
                   >
-                    <Building2 className="h-3.5 w-3.5" />
-                    <span>Từ Fanpage Khoa</span>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold">
+                      <Building2 className="h-3.5 w-3.5 shrink-0" />
+                      <span>Biên tập lại bài của Khoa</span>
+                    </span>
+                    <span
+                      className={`mt-0.5 text-[10px] font-normal ${
+                        method === 'faculty' ? 'text-white/85' : 'text-[#7A636E]'
+                      }`}
+                    >
+                      Rà lỗi &amp; rút gọn bài Fanpage Khoa
+                    </span>
                   </button>
                 </div>
 
