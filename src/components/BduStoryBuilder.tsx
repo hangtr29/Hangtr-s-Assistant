@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Calendar,
   Download,
   ImagePlus,
-  Move,
   RotateCcw,
   Trash2,
   X,
@@ -55,7 +55,7 @@ const STORY_THEMES: Record<
   }
 > = {
   bdu_blue: {
-    label: 'Xanh BDU · Vàng (Chuẩn)',
+    label: 'Xanh BDU',
     bgTop: '#F4F7FB',
     bgBottom: '#FFFFFF',
     pillBg: '#161E54',
@@ -66,7 +66,7 @@ const STORY_THEMES: Record<
     footerTextColor: '#131A4E',
   },
   bdu_red: {
-    label: 'Đỏ BDU · Vàng (Sự kiện)',
+    label: 'Đỏ BDU',
     bgTop: '#FFF7F7',
     bgBottom: '#FFFFFF',
     pillBg: '#9E0B0F',
@@ -391,6 +391,7 @@ export function BduStoryBuilder({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const datePickerRef = useRef<HTMLInputElement | null>(null);
   const photoRectsRef = useRef<PhotoBoxRect[]>([]);
   const imageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const dragStateRef = useRef<{
@@ -425,8 +426,8 @@ export function BduStoryBuilder({
       }
     }
 
-    // Xuất siêu nét 2x Retina (2160x3840px) để chữ & ảnh không bao giờ bị răng cưa / bể ảnh
-    const EXPORT_SCALE = 2;
+    // Xuất siêu nét 3x Ultra-HD (3240x5760px) để chữ & ảnh đạt độ nét tuyệt đối khi phóng to
+    const EXPORT_SCALE = 3;
     const W = 1080;
     const H = 1920;
     canvas.width = W * EXPORT_SCALE;
@@ -434,6 +435,10 @@ export function BduStoryBuilder({
     ctx.setTransform(EXPORT_SCALE, 0, 0, EXPORT_SCALE, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    if ('textRendering' in ctx) {
+      (ctx as CanvasRenderingContext2D & { textRendering?: string }).textRendering =
+        'geometricPrecision';
+    }
 
     const theme = STORY_THEMES[themeId];
     const fontFamily = resolveCanvasFontFamily();
@@ -794,8 +799,6 @@ export function BduStoryBuilder({
   function handleDownloadPng() {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const dataUrl = canvas.toDataURL('image/png');
-    if (onExportDataUrl) onExportDataUrl(dataUrl);
 
     const slug = (headline1 || subtitle || 'story-bdu')
       .toLowerCase()
@@ -805,18 +808,41 @@ export function BduStoryBuilder({
       .replace(/^-+|-+$/g, '')
       .slice(0, 36);
 
-    const link = document.createElement('a');
-    link.href = dataUrl;
-    link.download = `bdu-story-${slug || 'official'}-2160x3840-HD.png`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const filename = `bdu-story-${slug || 'official'}.png`;
+
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }, 'image/png');
+  }
+
+  function openDatePicker() {
+    const el = datePickerRef.current;
+    if (!el) return;
+    if (typeof el.showPicker === 'function') {
+      el.showPicker();
+    } else {
+      el.focus();
+      el.click();
+    }
+  }
+
+  function toIsoDate(ddmmyyyy: string): string {
+    const m = ddmmyyyy.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
   }
 
   function handleApplyToPreview() {
     const canvas = canvasRef.current;
     if (!canvas || !onExportDataUrl) return;
-    onExportDataUrl(canvas.toDataURL('image/png'));
+    onExportDataUrl(canvas.toDataURL('image/jpeg', 0.94));
   }
 
   const activePhoto = photos[selectedIdx] ?? null;
@@ -824,19 +850,12 @@ export function BduStoryBuilder({
   return (
     <div className="mt-3 space-y-3 rounded-2xl border border-[#F5C6D7] bg-[#FFFFFF] p-3.5 shadow-sm">
       <div className="flex items-center justify-between gap-2 border-b border-[#F5DDE5] pb-2">
-        <div>
-          <h3 className="text-xs font-bold text-[#2D2328]">
-            Ghép khung Story chuẩn BDU (Siêu nét 2x HD)
-          </h3>
-          <p className="text-[11px] text-[#7A636E]">
-            Đổi vị trí bằng mũi tên · Kéo trực tiếp trên ảnh để chọn góc hiển thị
-          </p>
-        </div>
+        <h3 className="text-xs font-bold text-[#2D2328]">Ghép khung Story BDU</h3>
         {onClose ? (
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng trình ghép Story"
+            aria-label="Đóng"
             className="rounded-lg p-1 text-[#7A636E] hover:bg-[#FCEAF0]"
           >
             <X className="h-3.5 w-3.5" />
@@ -1016,13 +1035,34 @@ export function BduStoryBuilder({
           className="rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
         />
         <div className="flex gap-1.5">
-          <input
-            type="text"
-            value={dateText}
-            onChange={(e) => setDateText(e.target.value)}
-            placeholder="22/12/2026"
-            className="w-28 rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-xs font-semibold text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
-          />
+          <div className="relative flex w-32 items-center rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] pr-1.5 focus-within:border-[#E87AA4] focus-within:bg-white">
+            <input
+              type="text"
+              value={dateText}
+              onChange={(e) => setDateText(e.target.value)}
+              placeholder="22/12/2026"
+              className="w-full min-w-0 bg-transparent px-2.5 py-1.5 text-xs font-semibold text-[#2D2328] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={openDatePicker}
+              title="Chọn ngày từ lịch"
+              aria-label="Chọn ngày từ lịch"
+              className="shrink-0 rounded p-1 text-[#7A636E] hover:text-[#E87AA4]"
+            >
+              <Calendar className="h-3.5 w-3.5" />
+            </button>
+            <input
+              ref={datePickerRef}
+              type="date"
+              tabIndex={-1}
+              value={toIsoDate(dateText)}
+              onChange={(e) => {
+                if (e.target.value) setDateText(formatDateDDMMYYYY(e.target.value));
+              }}
+              className="pointer-events-none absolute right-0 bottom-0 h-0 w-0 opacity-0"
+            />
+          </div>
           <select
             aria-label="Màu khung Story"
             value={themeId}
@@ -1038,26 +1078,18 @@ export function BduStoryBuilder({
         </div>
       </div>
 
-      {/* Preview Canvas trực tiếp: hỗ trợ nhấn giữ & kéo trực tiếp trên từng khung ảnh */}
-      <div className="space-y-1.5 rounded-2xl border border-[#F5DDE5] bg-[#FFF8FA] p-2 text-center">
-        {photos.length > 0 ? (
-          <p className="inline-flex items-center gap-1 text-[11px] font-medium text-[#7A636E]">
-            <Move className="h-3 w-3 text-[#E87AA4]" />
-            <span>Giữ chuột và kéo trực tiếp trên ảnh bên dưới để lấy đúng góc hiển thị</span>
-          </p>
-        ) : null}
-        <div className="flex justify-center">
-          <canvas
-            ref={canvasRef}
-            onPointerDown={handleCanvasPointerDown}
-            onPointerMove={handleCanvasPointerMove}
-            onPointerUp={handleCanvasPointerUp}
-            onPointerCancel={handleCanvasPointerUp}
-            className={`max-h-[440px] w-auto touch-none rounded-xl shadow-md ${
-              photos.length > 0 ? 'cursor-grab active:cursor-grabbing' : ''
-            }`}
-          />
-        </div>
+      {/* Preview Canvas trực tiếp */}
+      <div className="flex justify-center rounded-2xl border border-[#F5DDE5] bg-[#FFF8FA] p-2">
+        <canvas
+          ref={canvasRef}
+          onPointerDown={handleCanvasPointerDown}
+          onPointerMove={handleCanvasPointerMove}
+          onPointerUp={handleCanvasPointerUp}
+          onPointerCancel={handleCanvasPointerUp}
+          className={`max-h-[440px] w-auto touch-none rounded-xl shadow-md ${
+            photos.length > 0 ? 'cursor-grab active:cursor-grabbing' : ''
+          }`}
+        />
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -1076,7 +1108,7 @@ export function BduStoryBuilder({
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#E87AA4] px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#D96592]"
         >
           <Download className="h-3.5 w-3.5" />
-          <span>Tải Story PNG (Siêu nét HD)</span>
+          <span>Tải PNG</span>
         </button>
       </div>
     </div>
