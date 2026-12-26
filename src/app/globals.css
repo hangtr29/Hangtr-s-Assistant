@@ -36,10 +36,10 @@ body {
     transform: translate3d(0, -10vh, 0) rotate(0deg);
   }
   50% {
-    transform: translate3d(24px, 50vh, 0) rotate(180deg);
+    transform: translate3d(28px, 50vh, 0) rotate(180deg);
   }
   100% {
-    transform: translate3d(-16px, 112vh, 0) rotate(360deg);
+    transform: translate3d(-20px, 112vh, 0) rotate(360deg);
   }
 }
 
@@ -48,31 +48,9 @@ body {
     transform: translate3d(0, -10vh, 0) rotate(0deg);
   }
   50% {
-    transform: translate3d(-26px, 52vh, 0) rotate(-170deg);
+    transform: translate3d(-28px, 52vh, 0) rotate(-170deg);
   }
   100% {
-    transform: translate3d(18px, 112vh, 0) rotate(-350deg);
-  }
-}
-
-.tet-particle {
-  animation-name: tet-fall;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  will-change: transform;
-}
-
-.tet-particle-rev {
-  animation-name: tet-fall-reverse;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tet-particle,
-  .tet-particle-rev {
-    animation: none !important;
-    display: none;
+    transform: translate3d(22px, 112vh, 0) rotate(-350deg);
   }
 }

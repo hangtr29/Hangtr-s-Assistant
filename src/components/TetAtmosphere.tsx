@@ -17,26 +17,28 @@ interface TetParticle {
 
 // Danh sách hạt hoa Tết cố định (deterministic để không bị lệch hydration SSR/CSR)
 const PARTICLES: readonly TetParticle[] = [
-  { id: 1, kind: 'peach', left: 4, size: 16, duration: 15, delay: -2, opacity: 0.6, reverse: false },
-  { id: 2, kind: 'apricot', left: 10, size: 14, duration: 18, delay: -9, opacity: 0.65, reverse: true },
-  { id: 3, kind: 'petal', left: 16, size: 11, duration: 13, delay: -5, opacity: 0.5, reverse: false },
-  { id: 4, kind: 'sparkle', left: 22, size: 7, duration: 19, delay: -12, opacity: 0.55, reverse: true },
-  { id: 5, kind: 'peach', left: 28, size: 15, duration: 16, delay: -3, opacity: 0.55, reverse: false },
-  { id: 6, kind: 'petal', left: 34, size: 10, duration: 14, delay: -11, opacity: 0.45, reverse: true },
-  { id: 7, kind: 'apricot', left: 40, size: 16, duration: 17, delay: -7, opacity: 0.65, reverse: false },
-  { id: 8, kind: 'sparkle', left: 46, size: 6, duration: 20, delay: -1, opacity: 0.5, reverse: true },
-  { id: 9, kind: 'peach', left: 52, size: 13, duration: 15, delay: -14, opacity: 0.55, reverse: false },
-  { id: 10, kind: 'petal', left: 58, size: 12, duration: 12, delay: -6, opacity: 0.5, reverse: true },
-  { id: 11, kind: 'apricot', left: 64, size: 15, duration: 18, delay: -10, opacity: 0.6, reverse: false },
-  { id: 12, kind: 'sparkle', left: 70, size: 7, duration: 16, delay: -4, opacity: 0.55, reverse: true },
-  { id: 13, kind: 'peach', left: 75, size: 17, duration: 19, delay: -13, opacity: 0.6, reverse: false },
-  { id: 14, kind: 'petal', left: 81, size: 11, duration: 14, delay: -8, opacity: 0.5, reverse: true },
-  { id: 15, kind: 'apricot', left: 86, size: 14, duration: 16, delay: -2, opacity: 0.6, reverse: false },
-  { id: 16, kind: 'peach', left: 92, size: 15, duration: 17, delay: -11, opacity: 0.55, reverse: true },
-  { id: 17, kind: 'sparkle', left: 96, size: 6, duration: 21, delay: -6, opacity: 0.5, reverse: false },
-  { id: 18, kind: 'petal', left: 19, size: 10, duration: 15, delay: -15, opacity: 0.45, reverse: false },
-  { id: 19, kind: 'apricot', left: 49, size: 12, duration: 19, delay: -4, opacity: 0.55, reverse: true },
-  { id: 20, kind: 'peach', left: 67, size: 13, duration: 14, delay: -9, opacity: 0.5, reverse: false },
+  { id: 1, kind: 'peach', left: 4, size: 22, duration: 13, delay: -2, opacity: 0.85, reverse: false },
+  { id: 2, kind: 'apricot', left: 10, size: 20, duration: 16, delay: -9, opacity: 0.9, reverse: true },
+  { id: 3, kind: 'petal', left: 16, size: 15, duration: 11, delay: -5, opacity: 0.78, reverse: false },
+  { id: 4, kind: 'sparkle', left: 22, size: 10, duration: 17, delay: -12, opacity: 0.8, reverse: true },
+  { id: 5, kind: 'peach', left: 28, size: 20, duration: 14, delay: -3, opacity: 0.82, reverse: false },
+  { id: 6, kind: 'petal', left: 34, size: 14, duration: 12, delay: -11, opacity: 0.75, reverse: true },
+  { id: 7, kind: 'apricot', left: 40, size: 22, duration: 15, delay: -7, opacity: 0.9, reverse: false },
+  { id: 8, kind: 'sparkle', left: 46, size: 9, duration: 18, delay: -1, opacity: 0.75, reverse: true },
+  { id: 9, kind: 'peach', left: 52, size: 18, duration: 13, delay: -14, opacity: 0.85, reverse: false },
+  { id: 10, kind: 'petal', left: 58, size: 16, duration: 11, delay: -6, opacity: 0.78, reverse: true },
+  { id: 11, kind: 'apricot', left: 64, size: 21, duration: 16, delay: -10, opacity: 0.88, reverse: false },
+  { id: 12, kind: 'sparkle', left: 70, size: 10, duration: 14, delay: -4, opacity: 0.8, reverse: true },
+  { id: 13, kind: 'peach', left: 75, size: 23, duration: 17, delay: -13, opacity: 0.88, reverse: false },
+  { id: 14, kind: 'petal', left: 81, size: 15, duration: 12, delay: -8, opacity: 0.75, reverse: true },
+  { id: 15, kind: 'apricot', left: 86, size: 20, duration: 14, delay: -2, opacity: 0.9, reverse: false },
+  { id: 16, kind: 'peach', left: 92, size: 21, duration: 15, delay: -11, opacity: 0.85, reverse: true },
+  { id: 17, kind: 'sparkle', left: 96, size: 9, duration: 19, delay: -6, opacity: 0.75, reverse: false },
+  { id: 18, kind: 'petal', left: 19, size: 14, duration: 13, delay: -15, opacity: 0.75, reverse: false },
+  { id: 19, kind: 'apricot', left: 49, size: 18, duration: 17, delay: -4, opacity: 0.85, reverse: true },
+  { id: 20, kind: 'peach', left: 67, size: 19, duration: 12, delay: -9, opacity: 0.82, reverse: false },
+  { id: 21, kind: 'apricot', left: 13, size: 17, duration: 15, delay: -1, opacity: 0.85, reverse: false },
+  { id: 22, kind: 'peach', left: 84, size: 18, duration: 13, delay: -6, opacity: 0.85, reverse: true },
 ] as const;
 
 function BlossomSvg({
@@ -116,25 +118,25 @@ export function TetAtmosphere() {
       {mounted && enabled ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
+          className="pointer-events-none fixed inset-0 z-50 overflow-hidden"
         >
           {PARTICLES.map((p) => (
             <div
               key={p.id}
-              className={p.reverse ? 'tet-particle-rev' : 'tet-particle'}
               style={{
                 position: 'absolute',
                 top: 0,
                 left: `${p.left}%`,
                 opacity: p.opacity,
-                animationDuration: `${p.duration}s`,
-                animationDelay: `${p.delay}s`,
+                filter: 'drop-shadow(0 2px 3px rgba(217, 101, 146, 0.25))',
+                animation: `${p.reverse ? 'tet-fall-reverse' : 'tet-fall'} ${p.duration}s linear ${p.delay}s infinite`,
+                willChange: 'transform',
               }}
             >
               {p.kind === 'peach' ? (
-                <BlossomSvg petalColor="#F28BB2" centerColor="#FFD166" size={p.size} />
+                <BlossomSvg petalColor="#F472B6" centerColor="#FDE047" size={p.size} />
               ) : p.kind === 'apricot' ? (
-                <BlossomSvg petalColor="#F9C74F" centerColor="#E07A5F" size={p.size} />
+                <BlossomSvg petalColor="#F59E0B" centerColor="#DC2626" size={p.size} />
               ) : p.kind === 'petal' ? (
                 <PetalSvg size={p.size} />
               ) : (
