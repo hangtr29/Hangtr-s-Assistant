@@ -29,7 +29,6 @@ import {
   Palette,
   Plus,
   RefreshCw,
-  RotateCcw,
   Save,
   Share2,
   SlidersHorizontal,
@@ -58,7 +57,6 @@ import {
   type PosterPresetId,
 } from '@/lib/bdu-rules';
 import { usePersistedDraft } from '@/lib/use-persisted-draft';
-import { PipelineStepper } from './PipelineStepper';
 import { emitRemindersUpdated, ReminderModal } from './ReminderModal';
 import { BduStoryBuilder } from './BduStoryBuilder';
 
@@ -261,6 +259,13 @@ export function AiStudioClient() {
       setPreviewTab('post');
     }
   }, [formatMode]);
+
+  // Tự ẩn toast thông báo góc phải sau 3 giây
+  useEffect(() => {
+    if (!savedNotice) return;
+    const timer = setTimeout(() => setSavedNotice(null), 3000);
+    return () => clearTimeout(timer);
+  }, [savedNotice]);
 
   const loadResumableContents = useCallback(async () => {
     setLoadingContents(true);
@@ -777,67 +782,49 @@ export function AiStudioClient() {
       : liveCaption;
 
   return (
-    <div className="space-y-4">
-      {/* Thanh tiến độ Pipeline 5 bước */}
-      <PipelineStepper activeStatus={saveStatus} />
+    <div className="space-y-3.5">
+      {/* Toast nổi góc phải tự ẩn sau 3 giây */}
+      {savedNotice ? (
+        <div
+          role="status"
+          className="fixed top-4 right-4 z-50 flex max-w-md items-center gap-2.5 rounded-2xl border border-[#C5EBD5] bg-[#E9F8EF] px-4 py-2.5 text-xs font-medium text-[#1E7A45] shadow-lg"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span className="line-clamp-2">{savedNotice}</span>
+          <Link
+            href="/schedule"
+            className="inline-flex shrink-0 items-center gap-0.5 font-semibold underline"
+          >
+            <span>Hàng chờ</span>
+            <ArrowRight className="h-3 w-3" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => setSavedNotice(null)}
+            aria-label="Đóng thông báo"
+            className="rounded p-0.5 hover:bg-black/10"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : null}
 
-      {/* THANH ĐẦU TRANG GỌN */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] px-4 py-3 shadow-soft">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FCEAF0] text-[#E87AA4]">
+      {/* THANH HEADER 1 HÀNG DUY NHẤT */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] px-3.5 py-2.5 shadow-soft">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FCEAF0] text-[#E87AA4]">
             <Sparkles className="h-4 w-4" />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base font-bold text-[#2D2328]">AI Studio</h1>
-              {editingOriginTitle ? (
-                <span className="max-w-[260px] truncate rounded-full bg-[#FCEAF0] px-2.5 py-0.5 text-[11px] font-semibold text-[#B83B6E]">
-                  Đang biên tập từ: {editingOriginTitle}
-                </span>
-              ) : null}
-              {output && output.styleSamplesUsed > 0 ? (
-                <span className="hidden rounded-full bg-[#FFF8FA] px-2 py-0.5 text-[10px] font-medium text-[#7A636E] ring-1 ring-[#F5DDE5] sm:inline-block">
-                  Học {output.styleSamplesUsed} mẫu BDU
-                </span>
-              ) : null}
-            </div>
-            {hydrated && hasAnyDraftContent ? (
-              <p className="text-[11px] text-[#7A636E]">
-                {lastSavedAt ? 'Đã tự lưu nháp' : 'Đã khôi phục nháp gần nhất'}
-              </p>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Bộ điều khiển nhanh */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={async () => {
-              if (!editingContentId) {
-                const ok = await persistContent({ targetStatus: saveStatus || 'idea' });
-                if (!ok) return;
-              }
-              setReminderModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-1.5 text-xs font-semibold text-[#2D2328] hover:bg-[#FCEAF0]"
-          >
-            <Bell className="h-3.5 w-3.5 text-[#E87AA4]" />
-            <span>Đặt nhắc hẹn</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIdeaPanelOpen((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-              ideaPanelOpen
-                ? 'border-[#E87AA4] bg-[#FCEAF0] text-[#B83B6E]'
-                : 'border-[#F5DDE5] bg-[#FFF8FA] text-[#2D2328] hover:bg-[#FCEAF0]'
-            }`}
-          >
-            <Lightbulb className="h-3.5 w-3.5 text-[#E87AA4]" />
-            <span>Gợi ý ý tưởng</span>
-          </button>
+          <h1 className="text-base font-bold text-[#2D2328]">AI Studio</h1>
+          {hydrated && hasAnyDraftContent ? (
+            <span
+              title={lastSavedAt ? 'Đã tự lưu nháp trên trình duyệt' : 'Đã khôi phục nháp'}
+              className="inline-flex items-center gap-1 text-[10px] font-medium text-[#7A636E]"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span className="hidden sm:inline">Đã lưu nháp</span>
+            </span>
+          ) : null}
 
           <div className="flex items-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1">
             <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#E87AA4]" />
@@ -853,12 +840,12 @@ export function AiStudioClient() {
                 const found = resumableContents.find((c) => String(c.id) === id);
                 if (found) applyContentToDraft(found);
               }}
-              className="max-w-[180px] truncate bg-transparent text-xs font-medium text-[#2D2328] focus:outline-none"
+              className="max-w-[190px] truncate bg-transparent text-xs font-medium text-[#2D2328] focus:outline-none"
             >
               <option value="">
                 {loadingContents
                   ? 'Đang tải...'
-                  : `Mở bài có sẵn (${resumableContents.length})`}
+                  : `Bài đang làm (${resumableContents.length})`}
               </option>
               {resumableContents.map((item) => (
                 <option key={String(item.id)} value={String(item.id)}>
@@ -876,7 +863,9 @@ export function AiStudioClient() {
               <RefreshCw className={`h-3 w-3 ${loadingContents ? 'animate-spin' : ''}`} />
             </button>
           </div>
+        </div>
 
+        <div className="flex flex-wrap items-center gap-1.5">
           <div className="inline-flex rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-0.5">
             {(
               [
@@ -900,6 +889,22 @@ export function AiStudioClient() {
             ))}
           </div>
 
+          <button
+            type="button"
+            title="Đặt nhắc hẹn & ưu tiên"
+            aria-label="Đặt nhắc hẹn"
+            onClick={async () => {
+              if (!editingContentId) {
+                const ok = await persistContent({ targetStatus: saveStatus || 'idea' });
+                if (!ok) return;
+              }
+              setReminderModalOpen(true);
+            }}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] text-[#E87AA4] hover:bg-[#FCEAF0]"
+          >
+            <Bell className="h-3.5 w-3.5" />
+          </button>
+
           {hasAnyDraftContent ? (
             <button
               type="button"
@@ -913,83 +918,7 @@ export function AiStudioClient() {
         </div>
       </div>
 
-      {/* 💡 GỢI Ý Ý TƯỞNG NHANH (AI Idea Generator) */}
-      {ideaPanelOpen ? (
-        <section className="space-y-3 rounded-2xl border border-[#F5C6D7] bg-gradient-to-r from-[#FCEAF0]/60 via-[#FFF8FA] to-[#FFFFFF] p-4 shadow-soft">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Lightbulb className="h-4 w-4 text-[#E87AA4]" />
-              <h2 className="text-sm font-bold text-[#2D2328]">Gợi ý ý tưởng nhanh bằng AI</h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIdeaPanelOpen(false)}
-              className="rounded-lg p-1 text-[#7A636E] hover:bg-[#FCEAF0]"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              type="text"
-              value={ideaTopic}
-              onChange={(e) => setIdeaTopic(e.target.value)}
-              placeholder="Nhập chủ đề ngắn (VD: Tuyển sinh CLB, Lễ ra quân, Khen thưởng sinh viên)..."
-              className="flex-1 rounded-xl border border-[#F5DDE5] bg-white px-3.5 py-2 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:outline-none"
-            />
-            <button
-              type="button"
-              disabled={generatingIdeas}
-              onClick={() => handleGenerateIdeas(false)}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#E87AA4] px-4 py-2 text-xs font-semibold text-white hover:bg-[#D96592] disabled:opacity-60"
-            >
-              {generatingIdeas ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5" />
-              )}
-              <span>Gợi ý 3 góc bài</span>
-            </button>
-            <button
-              type="button"
-              disabled={generatingIdeas}
-              onClick={() => handleGenerateIdeas(true)}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#F5DDE5] bg-white px-3.5 py-2 text-xs font-semibold text-[#B83B6E] hover:bg-[#FCEAF0] disabled:opacity-60"
-            >
-              <span>Đề xuất hôm nay</span>
-            </button>
-          </div>
-
-          {ideas.length > 0 ? (
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
-              {ideas.map((idea, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => handlePickIdea(idea)}
-                  className="flex flex-col justify-between rounded-xl border border-[#F5DDE5] bg-white p-3 text-left transition hover:border-[#E87AA4] hover:shadow-sm"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="rounded-md bg-[#FCEAF0] px-1.5 py-0.5 text-[10px] font-semibold text-[#B83B6E]">
-                        {idea.type === 'story' ? 'Story' : 'Post'}
-                      </span>
-                      <span className="text-[11px] font-semibold text-[#E87AA4]">
-                        Chọn viết →
-                      </span>
-                    </div>
-                    <h3 className="mt-1.5 text-xs font-bold text-[#2D2328]">{idea.title}</h3>
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#7A636E]">{idea.angle}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-
-      {/* Thông báo lỗi / thành công */}
+      {/* Thông báo lỗi (chỉ hiện khi có lỗi) */}
       {errorMsg ? (
         <div className="flex items-start justify-between gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700">
           <span className="flex items-start gap-2">
@@ -1002,58 +931,121 @@ export function AiStudioClient() {
         </div>
       ) : null}
 
-      {savedNotice ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#C5EBD5] bg-[#E9F8EF] px-4 py-2.5 text-xs font-medium text-[#1E7A45]">
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{savedNotice}</span>
-          </span>
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={handleResetNewPost}
-              className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E7A45] ring-1 ring-[#C5EBD5]"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>Viết bài mới</span>
-            </button>
-            <Link
-              href="/schedule"
-              className="inline-flex items-center gap-1 font-semibold text-[#1E7A45] underline"
-            >
-              <span>Xem hàng chờ</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
-      ) : null}
-
       {/* BỐ CỤC 2 CỘT LIỀN MẠCH */}
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
         {/* CỘT TRÁI: Nguồn + Văn bản + 3 nút hành động luồng */}
         <div className="space-y-4 xl:col-span-7">
-          {/* THẺ 1: Nguồn nội dung & Biên tập AI */}
+          {/* THẺ 1: Nguồn nội dung & Biên tập AI (gắn nút Gợi ý ý tưởng gọn góc phải) */}
           <section className="overflow-hidden rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] shadow-soft">
-            <button
-              type="button"
-              onClick={() => setSourcePanelOpen((prev) => !prev)}
-              className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-[#FFF8FA]"
-            >
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-[#2D2328]">Nguồn bài &amp; Biên tập AI</h2>
+            <div className="flex items-center justify-between gap-2 px-4 py-3">
+              <button
+                type="button"
+                onClick={() => setSourcePanelOpen((prev) => !prev)}
+                className="min-w-0 flex-1 text-left"
+              >
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-bold text-[#2D2328]">Nguồn bài &amp; Biên tập AI</h2>
+                  {editingOriginTitle ? (
+                    <span className="hidden max-w-[200px] truncate rounded-full bg-[#FCEAF0] px-2 py-0.5 text-[10px] font-semibold text-[#B83B6E] sm:inline-block">
+                      {editingOriginTitle}
+                    </span>
+                  ) : null}
+                </div>
                 {!sourcePanelOpen && title ? (
                   <p className="truncate text-xs text-[#7A636E]">{title}</p>
                 ) : null}
+              </button>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIdeaPanelOpen((prev) => !prev);
+                    setSourcePanelOpen(true);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                    ideaPanelOpen
+                      ? 'border-[#E87AA4] bg-[#FCEAF0] text-[#B83B6E]'
+                      : 'border-[#F5DDE5] bg-[#FFF8FA] text-[#7A636E] hover:text-[#B83B6E]'
+                  }`}
+                >
+                  <Lightbulb className="h-3 w-3 text-[#E87AA4]" />
+                  <span>Gợi ý ý tưởng</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSourcePanelOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#B83B6E]"
+                >
+                  <span>{sourcePanelOpen ? 'Thu gọn' : 'Mở'}</span>
+                  {sourcePanelOpen ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
+                </button>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#B83B6E]">
-                <span>{sourcePanelOpen ? 'Thu gọn' : 'Mở nguồn / Gen lại'}</span>
-                {sourcePanelOpen ? (
-                  <ChevronUp className="h-4 w-4" />
-                ) : (
-                  <ChevronDown className="h-4 w-4" />
-                )}
-              </span>
-            </button>
+            </div>
+
+            {/* Khung Gợi ý ý tưởng nhanh đặt gọn ngay trong thẻ Nguồn bài */}
+            {ideaPanelOpen ? (
+              <div className="space-y-2.5 border-t border-[#F5DDE5] bg-[#FFF8FA] px-4 py-3">
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    type="text"
+                    value={ideaTopic}
+                    onChange={(e) => setIdeaTopic(e.target.value)}
+                    placeholder="Chủ đề ngắn (VD: Tuyển sinh CLB, Lễ ra quân, Khen thưởng SV)..."
+                    className="flex-1 rounded-xl border border-[#F5DDE5] bg-white px-3 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={generatingIdeas}
+                    onClick={() => handleGenerateIdeas(false)}
+                    className="inline-flex shrink-0 items-center justify-center gap-1 rounded-xl bg-[#E87AA4] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#D96592] disabled:opacity-60"
+                  >
+                    {generatingIdeas ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" />
+                    )}
+                    <span>Gợi ý 3 góc</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={generatingIdeas}
+                    onClick={() => handleGenerateIdeas(true)}
+                    className="inline-flex shrink-0 items-center justify-center rounded-xl border border-[#F5DDE5] bg-white px-3 py-1.5 text-xs font-semibold text-[#B83B6E] hover:bg-[#FCEAF0] disabled:opacity-60"
+                  >
+                    Đề xuất hôm nay
+                  </button>
+                </div>
+
+                {ideas.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    {ideas.map((idea, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handlePickIdea(idea)}
+                        className="rounded-xl border border-[#F5DDE5] bg-white p-2.5 text-left transition hover:border-[#E87AA4]"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="rounded bg-[#FCEAF0] px-1.5 py-0.5 text-[10px] font-semibold text-[#B83B6E]">
+                            {idea.type === 'story' ? 'Story' : 'Post'}
+                          </span>
+                          <span className="text-[10px] font-semibold text-[#E87AA4]">Chọn →</span>
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-xs font-bold text-[#2D2328]">
+                          {idea.title}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
             {sourcePanelOpen ? (
               <form
@@ -1900,9 +1892,17 @@ export function AiStudioClient() {
                 </div>
 
                 {imageErrorMsg ? (
-                  <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                    {imageErrorMsg}
-                  </p>
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
+                    <span className="truncate">{imageErrorMsg}</span>
+                    <button
+                      type="button"
+                      disabled={generatingImage}
+                      onClick={handleGenerateImage}
+                      className="shrink-0 font-semibold underline hover:opacity-80 disabled:opacity-50"
+                    >
+                      Thử lại
+                    </button>
+                  </div>
                 ) : null}
               </div>
             ) : null}
