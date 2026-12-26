@@ -397,6 +397,7 @@ export function BduStoryBuilder({
   const photoRectsRef = useRef<PhotoBoxRect[]>([]);
   const imageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const latestDraftRef = useRef<StoryBuilderDraft | null>(null);
+  const renderSeqRef = useRef<number>(0);
   const dragStateRef = useRef<{
     index: number;
     startClientX: number;
@@ -503,11 +504,15 @@ export function BduStoryBuilder({
   }, []);
 
   const renderCanvas = useCallback(async () => {
+    if (!draftHydrated) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const mySeq = ++renderSeqRef.current;
+
+    // 0. Tải trước toàn bộ font, logo & ảnh trước khi vẽ để tránh vẽ chồng khi gõ/khôi phục nháp
     if (typeof document !== 'undefined' && 'fonts' in document) {
       try {
         await document.fonts.ready;
@@ -515,7 +520,26 @@ export function BduStoryBuilder({
         // Ignore font readiness errors
       }
     }
+    if (renderSeqRef.current !== mySeq) return;
 
+    const [logoImg, loadedPairs] = await Promise.all([
+      getCachedImage('/bdu-logo.png').catch(() => null),
+      Promise.all(
+        photos.slice(0, 3).map(async (item) => {
+          try {
+            const img = await getCachedImage(item.src);
+            return { item, img };
+          } catch {
+            return null;
+          }
+        })
+      ).then((arr) =>
+        arr.filter((x): x is { item: StoryPhotoItem; img: HTMLImageElement } => x !== null)
+      ),
+    ]);
+    if (renderSeqRef.current !== mySeq) return;
+
+    // Từ đây trở xuống vẽ đồng bộ 100% (không còn await) -> không bao giờ bị chồng chữ
     // Xuất siêu nét 3x Ultra-HD (3240x5760px) để chữ & ảnh đạt độ nét tuyệt đối khi phóng to
     const EXPORT_SCALE = 3;
     const W = 1080;
@@ -566,11 +590,8 @@ export function BduStoryBuilder({
     const SAFE_W = W - SAFE_X * 2; // 928px
 
     // 3. Header: Logo BDU nền trong suốt sắc nét bên trái + Pill ngày bên phải
-    try {
-      const logoImg = await getCachedImage('/bdu-logo.png');
+    if (logoImg) {
       ctx.drawImage(logoImg, SAFE_X - 4, 84, 102, 102);
-    } catch {
-      // Fallback
     }
 
     ctx.textBaseline = 'top';
@@ -655,16 +676,6 @@ export function BduStoryBuilder({
     const gridY = Math.max(520, cursorY + 14);
     const gridH = 1480 - gridY;
     const gap = 24;
-
-    const loadedPairs: Array<{ item: StoryPhotoItem; img: HTMLImageElement }> = [];
-    for (const item of photos.slice(0, 3)) {
-      try {
-        const img = await getCachedImage(item.src);
-        loadedPairs.push({ item, img });
-      } catch {
-        // Ignore broken image
-      }
-    }
 
     const rects: PhotoBoxRect[] = [];
 
@@ -787,7 +798,7 @@ export function BduStoryBuilder({
       ctx.textBaseline = 'middle';
       ctx.fillText(cleanUnit, W / 2, 1552);
     }
-  }, [themeId, dateText, headline1, headline2, subtitle, unitText, photos, getCachedImage]);
+  }, [draftHydrated, themeId, dateText, headline1, headline2, subtitle, unitText, photos, getCachedImage]);
 
   useEffect(() => {
     renderCanvas();
