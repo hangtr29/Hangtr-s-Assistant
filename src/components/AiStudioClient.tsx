@@ -60,6 +60,7 @@ import {
 import { usePersistedDraft } from '@/lib/use-persisted-draft';
 import { PipelineStepper } from './PipelineStepper';
 import { emitRemindersUpdated, ReminderModal } from './ReminderModal';
+import { BduStoryBuilder } from './BduStoryBuilder';
 
 interface CaptionOption {
   id: 'standard' | 'concise' | 'engaging';
@@ -238,6 +239,7 @@ export function AiStudioClient() {
   const [sourcePanelOpen, setSourcePanelOpen] = useState(true);
   const [advancedFieldsOpen, setAdvancedFieldsOpen] = useState(false);
   const [aiImagePanelOpen, setAiImagePanelOpen] = useState(false);
+  const [storyBuilderOpen, setStoryBuilderOpen] = useState(false);
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(true);
   const [selectedOptionId, setSelectedOptionId] = useState<string>('standard');
@@ -1526,29 +1528,47 @@ export function AiStudioClient() {
                 {previewTab === 'story' ? 'Xem trước Story Facebook' : 'Xem trước Bảng feed Facebook'}
               </h2>
 
-              <div className="inline-flex rounded-xl border border-[#F5DDE5] bg-white p-0.5">
+              <div className="inline-flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setPreviewTab('post')}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                    previewTab === 'post'
-                      ? 'bg-[#FCEAF0] text-[#B83B6E]'
-                      : 'text-[#7A636E] hover:text-[#2D2328]'
+                  onClick={() => {
+                    setStoryBuilderOpen((prev) => !prev);
+                    setAiImagePanelOpen(false);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition ${
+                    storyBuilderOpen
+                      ? 'border-[#E87AA4] bg-[#E87AA4] text-white'
+                      : 'border-[#F5C6D7] bg-white text-[#B83B6E] hover:bg-[#FCEAF0]'
                   }`}
                 >
-                  Post
+                  <ImageIcon className="h-3 w-3" />
+                  <span>Ghép khung Story BDU</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewTab('story')}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                    previewTab === 'story'
-                      ? 'bg-[#FCEAF0] text-[#B83B6E]'
-                      : 'text-[#7A636E] hover:text-[#2D2328]'
-                  }`}
-                >
-                  Story
-                </button>
+
+                <div className="inline-flex rounded-xl border border-[#F5DDE5] bg-white p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewTab('post')}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                      previewTab === 'post'
+                        ? 'bg-[#FCEAF0] text-[#B83B6E]'
+                        : 'text-[#7A636E] hover:text-[#2D2328]'
+                    }`}
+                  >
+                    Post
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewTab('story')}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                      previewTab === 'story'
+                        ? 'bg-[#FCEAF0] text-[#B83B6E]'
+                        : 'text-[#7A636E] hover:text-[#2D2328]'
+                    }`}
+                  >
+                    Story
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1778,6 +1798,20 @@ export function AiStudioClient() {
                 </div>
               )}
             </div>
+
+            {storyBuilderOpen ? (
+              <BduStoryBuilder
+                defaultTitle={title}
+                defaultUnit={selectedFaculty?.name}
+                defaultDate={scheduledDate}
+                onExportDataUrl={(dataUrl) => {
+                  setUploadedPreviewUrl(dataUrl);
+                  setGeneratedImage(null);
+                  setPreviewTab('story');
+                }}
+                onClose={() => setStoryBuilderOpen(false)}
+              />
+            ) : null}
 
             {aiImagePanelOpen ? (
               <div className="mt-3 space-y-2.5 rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] p-3.5 shadow-sm">

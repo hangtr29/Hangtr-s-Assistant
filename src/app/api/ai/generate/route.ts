@@ -45,10 +45,10 @@ BẮT BUỘC TRẢ VỀ ĐÚNG 1 ĐỐI TƯỢNG JSON HỢP LỆ (không thêm t
    - Option 2 (id: "concise", label: "Siêu tinh gọn"): Ngắn gọn cực súc tích (đọc xong trong 10 giây), ưu tiên gạch đầu dòng số liệu, sạch emoji — lý tưởng cho tin điểm nhanh hoặc bài có poster nhiều chữ.
    - Option 3 (id: "engaging", label: "Gần gũi sinh viên"): Giọng ấm áp, trẻ trung, tạo kết nối với sinh viên/CLB, dùng emoji tiết chế (tối đa 3–4 icon thanh lịch).
 3. "caption_final": trùng nội dung với Option 1 ("standard").
-4. "poster_brief": Brief thiết kế Poster chuẩn nhận diện Fanpage BDU (tỉ lệ ưu tiên vuông 1:1) gồm đủ 3 tầng:
-   - Tầng Header (15% trên cùng): vị trí logo "${BDU_LOGO_TAGLINE}" (thanh trắng + gạch đứng đỏ với nền sáng, hoặc viên thuốc trắng với nền đậm; thêm logo Đoàn/Hội nếu là sự kiện SV).
-   - Tầng Trung tâm: Headline chính ngắn cực nổi bật, Sub-headline, các ý nội dung bắt buộc, gợi ý 1 trong 5 phong cách BDU phù hợp nhất (Tuyển sinh xanh dương / Kỷ niệm-Explore đỏ đô / Thể thao-Đoàn Hội nền tối neon / Thông báo SV sáng 2D vui tươi / Tuyển dụng trắng-đỏ editorial).
-   - Tầng Footer (10% đáy ảnh): thanh địa chỉ chuẩn "${BDU_ADDRESS}", website (${BDU_ADMISSIONS_URL} cho tuyển sinh hoặc ${BDU_WEBSITE_URL} cho thông tin chung), Hotline/QR (nếu có trong nguồn) hoặc 1 dòng slogan.
+4. "poster_brief": Brief thiết kế Poster/Story chuẩn nhận diện Fanpage BDU (tối giản, sang trọng, ƯU TIÊN DÙNG ẢNH THẬT SỰ KIỆN dạng lưới 1–3 ảnh bo góc trên nền trắng sạch + 2 màu nhấn thương hiệu; TUYỆT ĐỐI KHÔNG gợi ý vẽ tranh hoạt hình AI chung chung hay chữ viền đen kiểu tờ rơi cũ) gồm đủ 3 tầng:
+   - Tầng Header (15% trên cùng): logo "${BDU_LOGO_TAGLINE}" góc trái + pill ngày hoặc tên Khoa/gạch đứng đỏ góc phải.
+   - Tầng Trung tâm: Headline 2 dòng cực ngắn & sạch (2 tông màu thương hiệu), 1 dòng phụ đề gọn, bố cục lưới ảnh thật (1 ảnh chính ngang + 2 ảnh phụ) hoặc 1 trong 5 phong cách BDU phù hợp (Tuyển sinh xanh dương / Kỷ niệm-Explore đỏ đô / Thể thao-Đoàn Hội nền tối neon / Thông báo SV sáng tối giản / Tuyển dụng trắng-đỏ editorial).
+   - Tầng Footer (10% đáy ảnh): tên Khoa/Trường hoặc thanh địa chỉ "${BDU_ADDRESS}" + website (${BDU_ADMISSIONS_URL} / ${BDU_WEBSITE_URL}), chừa trống đáy cho nút "Xem thêm" nếu là Story.
 5. "story_text": Text ngắn gọn (2–4 dòng) đọc trong 3 giây cho Facebook Story, kèm lời kêu gọi bấm nút "Xem thêm".
 6. "cta_suggestion": 1 dòng ngắn gọn gợi ý nút hành động và đường dẫn đích (ưu tiên cta_url, tiếp đến source_url, hoặc ${BDU_ADMISSIONS_URL} nếu liên quan tuyển sinh).`;
 
