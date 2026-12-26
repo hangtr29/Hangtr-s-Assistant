@@ -41,9 +41,9 @@ export function Sidebar() {
             key={item.href}
             href={item.href}
             onClick={() => setMobileOpen(false)}
-            className={`group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+            className={`group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
               isActive
-                ? 'bg-[#FCEAF0] text-[#B83B6E] ring-1 ring-[#F5DDE5]'
+                ? 'bg-[#FCEAF0] text-[#B83B6E] ring-1 ring-[#F5DDE5] before:absolute before:top-2 before:bottom-2 before:left-1 before:w-0.5 before:rounded-full before:bg-[#E87AA4]'
                 : 'text-[#7A636E] hover:bg-[#FFF1F6] hover:text-[#2D2328]'
             }`}
           >
