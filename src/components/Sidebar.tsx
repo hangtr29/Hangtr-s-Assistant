@@ -111,9 +111,9 @@ export function Sidebar() {
         <Link href="/" className="flex items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/bdu-logo.jpg"
+            src="/bdu-logo.png"
             alt="Logo Đại học Bình Dương"
-            className="h-8 w-8 rounded-full bg-white object-cover ring-1 ring-[#F5DDE5]"
+            className="h-9 w-9 shrink-0 object-contain"
           />
           <span className="text-sm font-bold text-[#2D2328]">Hangtr&apos;s Assistant</span>
         </Link>
@@ -139,9 +139,9 @@ export function Sidebar() {
               <div className="flex items-center gap-2.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/bdu-logo.jpg"
+                  src="/bdu-logo.png"
                   alt="Logo Đại học Bình Dương"
-                  className="h-9 w-9 rounded-full bg-white object-cover ring-1 ring-[#F5DDE5]"
+                  className="h-10 w-10 shrink-0 object-contain"
                 />
                 <div>
                   <p className="text-xs font-bold tracking-wide text-[#2D2328] uppercase">
@@ -174,9 +174,9 @@ export function Sidebar() {
           <Link href="/" className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/bdu-logo.jpg"
+              src="/bdu-logo.png"
               alt="Logo Đại học Bình Dương"
-              className="h-10 w-10 shrink-0 rounded-full bg-white object-cover ring-1 ring-[#F5DDE5]"
+              className="h-11 w-11 shrink-0 object-contain"
             />
             <div className="min-w-0">
               <p className="truncate text-xs font-bold leading-snug tracking-wide text-[#2D2328] uppercase">

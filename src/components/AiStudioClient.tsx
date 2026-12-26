@@ -1527,9 +1527,9 @@ export function AiStudioClient() {
                     <div className="flex items-center gap-2">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src="/bdu-logo.jpg"
+                        src="/bdu-logo.png"
                         alt="Logo Đại học Bình Dương"
-                        className="h-8 w-8 shrink-0 rounded-full bg-white object-cover ring-2 ring-[#E87AA4]"
+                        className="h-8 w-8 shrink-0 rounded-full bg-white object-contain p-0.5 ring-2 ring-[#E87AA4]"
                       />
                       <div>
                         <p className="text-xs font-bold leading-tight">Đại học Bình Dương</p>
@@ -1590,9 +1590,9 @@ export function AiStudioClient() {
                   <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-2.5">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/bdu-logo.jpg"
+                      src="/bdu-logo.png"
                       alt="Logo Đại học Bình Dương"
-                      className="h-9 w-9 shrink-0 rounded-full bg-white object-cover ring-2 ring-[#F5DDE5]"
+                      className="h-9 w-9 shrink-0 rounded-full bg-white object-contain p-0.5 ring-2 ring-[#F5DDE5]"
                     />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-bold text-[#1C1E21]">

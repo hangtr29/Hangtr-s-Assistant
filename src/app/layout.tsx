@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   description:
     'Trợ lý quản lý nội dung, khung giờ vàng và lịch đăng Fanpage chính thức Trường Đại học Bình Dương (BDU).',
   icons: {
-    icon: '/bdu-logo.jpg',
+    icon: '/bdu-logo.png',
   },
 };
 

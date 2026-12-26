@@ -470,16 +470,10 @@ export function BduStoryBuilder({
     const SAFE_X = 76;
     const SAFE_W = W - SAFE_X * 2; // 928px
 
-    // 3. Header: Logo BDU thật bên trái + Pill ngày bên phải
+    // 3. Header: Logo BDU nền trong suốt sắc nét bên trái + Pill ngày bên phải
     try {
-      const logoImg = await getCachedImage('/bdu-logo.jpg');
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(SAFE_X + 46, 136, 46, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      ctx.drawImage(logoImg, SAFE_X, 90, 92, 92);
-      ctx.restore();
+      const logoImg = await getCachedImage('/bdu-logo.png');
+      ctx.drawImage(logoImg, SAFE_X - 4, 84, 102, 102);
     } catch {
       // Fallback
     }
