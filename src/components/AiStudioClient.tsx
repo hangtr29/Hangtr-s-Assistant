@@ -52,6 +52,15 @@ import {
   STATUS_LABELS,
 } from '@/lib/bdu-rules';
 import { usePersistedDraft } from '@/lib/use-persisted-draft';
+import {
+  clearAiStudioMediaDraft,
+  clearStoryBuilderDraft,
+  getCachedMediaDraft,
+  loadAiStudioMediaDraft,
+  saveAiStudioMediaDraft,
+  setCachedMediaDraft,
+  type AiStudioMediaDraft,
+} from '@/lib/story-builder-storage';
 import { emitRemindersUpdated, ReminderModal } from './ReminderModal';
 import { BduStoryBuilder } from './BduStoryBuilder';
 
@@ -213,9 +222,77 @@ export function AiStudioClient() {
   // Image preview state (tải từ máy hoặc xuất từ Ghép khung Story BDU)
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(null);
   const [isBuiltBduStory, setIsBuiltBduStory] = useState(false);
+  const [mediaHydrated, setMediaHydrated] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const latestMediaDraftRef = useRef<AiStudioMediaDraft | null>(null);
+  const prevFormatModeRef = useRef(formatMode);
+
+  // Khôi phục ảnh Xem trước + trạng thái mở khung Story BDU khi chuyển trang quay lại
+  useEffect(() => {
+    let cancelled = false;
+
+    const applyMedia = (saved: AiStudioMediaDraft) => {
+      setUploadedPreviewUrl(saved.uploadedPreviewUrl ?? null);
+      setIsBuiltBduStory(Boolean(saved.isBuiltBduStory));
+      setStoryBuilderOpen(Boolean(saved.storyBuilderOpen));
+      if (saved.previewTab === 'post' || saved.previewTab === 'story') {
+        setPreviewTab(saved.previewTab);
+      }
+    };
+
+    const cached = getCachedMediaDraft();
+    if (cached) {
+      applyMedia(cached);
+      setMediaHydrated(true);
+      return;
+    }
+
+    loadAiStudioMediaDraft().then((saved) => {
+      if (cancelled) return;
+      if (saved) applyMedia(saved);
+      setMediaHydrated(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Tự động lưu trạng thái media & panel Story BDU (memory cache + IndexedDB)
+  useEffect(() => {
+    if (!mediaHydrated) return;
+
+    const nextMedia: AiStudioMediaDraft = {
+      uploadedPreviewUrl,
+      isBuiltBduStory,
+      storyBuilderOpen,
+      previewTab,
+      updatedAt: Date.now(),
+    };
+
+    latestMediaDraftRef.current = nextMedia;
+    setCachedMediaDraft(nextMedia);
+
+    const timer = window.setTimeout(() => {
+      void saveAiStudioMediaDraft(nextMedia);
+    }, 200);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [mediaHydrated, uploadedPreviewUrl, isBuiltBduStory, storyBuilderOpen, previewTab]);
 
   useEffect(() => {
+    return () => {
+      if (latestMediaDraftRef.current) {
+        void saveAiStudioMediaDraft(latestMediaDraftRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (prevFormatModeRef.current === formatMode) return;
+    prevFormatModeRef.current = formatMode;
     if (formatMode === 'story') {
       setPreviewTab('story');
     } else if (formatMode === 'post') {
@@ -436,6 +513,9 @@ export function AiStudioClient() {
 
   function handleResetNewPost() {
     clearDraft();
+    latestMediaDraftRef.current = null;
+    void clearStoryBuilderDraft();
+    void clearAiStudioMediaDraft();
     setErrorMsg(null);
     setSavedNotice(null);
     setUploadedPreviewUrl(null);

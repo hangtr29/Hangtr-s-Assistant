@@ -13,6 +13,17 @@ import {
   ZoomIn,
 } from 'lucide-react';
 
+import {
+  clearStoryBuilderDraft,
+  getCachedStoryDraft,
+  loadStoryBuilderDraft,
+  saveStoryBuilderDraft,
+  setCachedStoryDraft,
+  type StoryBuilderDraft,
+  type StoryPhotoItem,
+  type StoryThemeId,
+} from '@/lib/story-builder-storage';
+
 export interface BduStoryBuilderProps {
   defaultTitle?: string;
   defaultStoryText?: string;
@@ -20,16 +31,6 @@ export interface BduStoryBuilderProps {
   defaultDate?: string; // YYYY-MM-DD or DD/MM/YYYY
   onExportDataUrl?: (dataUrl: string) => void;
   onClose?: () => void;
-}
-
-type StoryThemeId = 'bdu_blue' | 'bdu_red';
-
-interface StoryPhotoItem {
-  id: string;
-  src: string;
-  focalX: number; // 0 (trái) -> 1 (phải), mặc định 0.5
-  focalY: number; // 0 (trên) -> 1 (dưới), mặc định 0.35 để không bị cắt đầu người
-  zoom: number; // 1.0 -> 2.2
 }
 
 interface PhotoBoxRect {
@@ -388,12 +389,14 @@ export function BduStoryBuilder({
 
   const [photos, setPhotos] = useState<StoryPhotoItem[]>([]);
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
+  const [draftHydrated, setDraftHydrated] = useState<boolean>(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const datePickerRef = useRef<HTMLInputElement | null>(null);
   const photoRectsRef = useRef<PhotoBoxRect[]>([]);
   const imageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const latestDraftRef = useRef<StoryBuilderDraft | null>(null);
   const dragStateRef = useRef<{
     index: number;
     startClientX: number;
@@ -403,6 +406,93 @@ export function BduStoryBuilder({
     boxW: number;
     boxH: number;
   } | null>(null);
+
+  // Khôi phục bản dựng Story BDU khi quay lại từ trang/tab khác (memory cache + IndexedDB)
+  useEffect(() => {
+    let cancelled = false;
+
+    const applySaved = (saved: StoryBuilderDraft) => {
+      setThemeId(saved.themeId === 'bdu_red' ? 'bdu_red' : 'bdu_blue');
+      setDateText(saved.dateText);
+      setHeadline1(saved.headline1);
+      setHeadline2(saved.headline2);
+      setSubtitle(saved.subtitle);
+      setUnitText(saved.unitText);
+      setPhotos(Array.isArray(saved.photos) ? saved.photos.slice(0, 3) : []);
+      setSelectedIdx(typeof saved.selectedIdx === 'number' ? saved.selectedIdx : 0);
+    };
+
+    const cached = getCachedStoryDraft();
+    if (cached) {
+      applySaved(cached);
+      setDraftHydrated(true);
+      return;
+    }
+
+    loadStoryBuilderDraft().then((saved) => {
+      if (cancelled) return;
+      if (saved) applySaved(saved);
+      setDraftHydrated(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Tự động lưu bản dựng vào bộ nhớ + IndexedDB (debounce 250ms & flush khi rời trang)
+  useEffect(() => {
+    if (!draftHydrated) return;
+
+    const nextDraft: StoryBuilderDraft = {
+      themeId,
+      dateText,
+      headline1,
+      headline2,
+      subtitle,
+      unitText,
+      photos,
+      selectedIdx,
+      updatedAt: Date.now(),
+    };
+
+    latestDraftRef.current = nextDraft;
+    setCachedStoryDraft(nextDraft);
+
+    const timer = window.setTimeout(() => {
+      void saveStoryBuilderDraft(nextDraft);
+    }, 250);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [draftHydrated, themeId, dateText, headline1, headline2, subtitle, unitText, photos, selectedIdx]);
+
+  useEffect(() => {
+    return () => {
+      if (latestDraftRef.current) {
+        void saveStoryBuilderDraft(latestDraftRef.current);
+      }
+    };
+  }, []);
+
+  function handleResetBuilder() {
+    const fresh = buildSmartStoryFields(defaultTitle, defaultStoryText);
+    setThemeId('bdu_blue');
+    setDateText(formatDateDDMMYYYY(defaultDate));
+    setHeadline1(fresh.h1);
+    setHeadline2(fresh.h2);
+    setSubtitle(fresh.sub);
+    setUnitText(
+      defaultUnit?.trim()
+        ? `${defaultUnit.trim()} – Trường Đại học Bình Dương`
+        : 'Trường Đại học Bình Dương'
+    );
+    setPhotos([]);
+    setSelectedIdx(0);
+    latestDraftRef.current = null;
+    void clearStoryBuilderDraft();
+  }
 
   const getCachedImage = useCallback(async (src: string): Promise<HTMLImageElement> => {
     const cached = imageCacheRef.current.get(src);
@@ -851,16 +941,27 @@ export function BduStoryBuilder({
     <div className="mt-3 space-y-3 rounded-2xl border border-[#F5C6D7] bg-[#FFFFFF] p-3.5 shadow-sm">
       <div className="flex items-center justify-between gap-2 border-b border-[#F5DDE5] pb-2">
         <h3 className="text-xs font-bold text-[#2D2328]">Ghép khung Story BDU</h3>
-        {onClose ? (
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Đóng"
+            onClick={handleResetBuilder}
+            title="Làm mới khung Story"
+            aria-label="Làm mới khung Story"
             className="rounded-lg p-1 text-[#7A636E] hover:bg-[#FCEAF0]"
           >
-            <X className="h-3.5 w-3.5" />
+            <RotateCcw className="h-3.5 w-3.5" />
           </button>
-        ) : null}
+          {onClose ? (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Đóng"
+              className="rounded-lg p-1 text-[#7A636E] hover:bg-[#FCEAF0]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {/* Chọn 1-3 ảnh thật + đổi vị trí + chọn ảnh để zoom/căn khung */}
