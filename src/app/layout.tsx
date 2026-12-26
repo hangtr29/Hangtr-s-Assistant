@@ -27,7 +27,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={beVietnamPro.variable}>
+    <html lang="vi" className={`theme-dark ${beVietnamPro.variable}`}>
       <body className="min-h-screen bg-[#FFF8FA] font-sans text-[#2D2328]">
         <div className="flex min-h-screen flex-col lg:flex-row">
           <Sidebar />
