@@ -42,21 +42,17 @@ QUY CHUẨN BIÊN TẬP THỰC CHIẾN CỦA FANPAGE BDU (BẮT BUỘC TUÂN TH�
    - method = "faculty" (Khai thác từ Fanpage Khoa trực thuộc): chuyển góc nhìn từ Fanpage Khoa sang Fanpage chính thức Trường ĐH Bình Dương, rà soát kỹ lỗi diễn đạt/hành chính của Khoa, giữ đúng credit Khoa/tác giả nếu có.
 
 BẮT BUỘC TRẢ VỀ ĐÚNG 1 ĐỐI TƯỢNG JSON HỢP LỆ (không thêm text ngoài JSON) gồm các key sau:
-1. "editorial_review": đối tượng rà soát nhanh gồm:
-   - "key_points": mảng 3–4 ý cốt lõi nhất rút từ bài nguồn (mỗi ý 1 câu ngắn).
-   - "wording_fixes": mảng 2–5 điểm câu từ/lỗi viết hoa/số hành chính/đoạn lặp đã phát hiện & chỉnh sửa (dạng "A -> B" hoặc nhận xét ngắn gọn).
-   - "missing_checks": mảng các thông tin còn thiếu cần kiểm tra (VD: "Chưa có dòng Credit tác giả", "Chưa có link đăng ký") — trả mảng rỗng [] nếu đã đủ.
-2. "caption_options": mảng ĐÚNG 3 phiên bản caption để người dùng chọn 1 chạm:
+1. "editorial_review": ngắn gọn tối đa:
+   - "key_points": 2–3 ý cốt lõi ngắn (mỗi ý ≤ 15 từ).
+   - "wording_fixes": 2–4 điểm lỗi câu từ/hành chính đã sửa (dạng "A -> B").
+   - "missing_checks": mảng thông tin còn thiếu (trả [] nếu đủ).
+2. "caption_options": mảng ĐÚNG 3 phiên bản caption để chọn 1 chạm:
    - Option 1 (id: "standard", label: "Chuẩn Fanpage BDU"): Đúng chuẩn báo chí – đại học BDU: có tag [BDU ...], KHÔNG dùng emoji rườm rà, câu từ sạch mượt; GIỮ ĐỦ mọi ý quan trọng của bài gốc (bao gồm cả lời cảm ơn đối tác, câu kết/cam kết, khẩu hiệu, credit và hashtag) nhưng diễn đạt cô đọng, trọng tâm.
-   - Option 2 (id: "concise", label: "Siêu tinh gọn"): Rất ngắn gọn (đọc nhanh 10 giây), ưu tiên gạch đầu dòng số liệu, sạch emoji, vẫn giữ 1 câu chốt cảm ơn/kết bài gọn (nếu bài gốc có).
+   - Option 2 (id: "concise", label: "Siêu tinh gọn"): Ngắn gọn cực súc tích (đọc nhanh 10 giây), ưu tiên gạch đầu dòng số liệu, sạch emoji, vẫn giữ 1 câu chốt cảm ơn/kết bài gọn (nếu bài gốc có).
    - Option 3 (id: "engaging", label: "Gần gũi sinh viên"): Giọng ấm áp, trẻ trung, giữ đủ ý & lời cảm ơn/câu kết, dùng emoji tiết chế (tối đa 3–4 icon thanh lịch).
-3. "caption_final": trùng nội dung với Option 1 ("standard").
-4. "poster_brief": Brief thiết kế Poster/Story chuẩn nhận diện Fanpage BDU (tối giản, sang trọng, ƯU TIÊN DÙNG ẢNH THẬT SỰ KIỆN dạng lưới 1–3 ảnh bo góc trên nền trắng sạch + 2 màu nhấn thương hiệu; TUYỆT ĐỐI KHÔNG gợi ý vẽ tranh hoạt hình AI chung chung hay chữ viền đen kiểu tờ rơi cũ) gồm đủ 3 tầng:
-   - Tầng Header (15% trên cùng): logo "${BDU_LOGO_TAGLINE}" góc trái + pill ngày hoặc tên Khoa/gạch đứng đỏ góc phải.
-   - Tầng Trung tâm: Headline 2 dòng cực ngắn & sạch (2 tông màu thương hiệu), 1 dòng phụ đề gọn, bố cục lưới ảnh thật (1 ảnh chính ngang + 2 ảnh phụ) hoặc 1 trong 5 phong cách BDU phù hợp (Tuyển sinh xanh dương / Kỷ niệm-Explore đỏ đô / Thể thao-Đoàn Hội nền tối neon / Thông báo SV sáng tối giản / Tuyển dụng trắng-đỏ editorial).
-   - Tầng Footer (10% đáy ảnh): tên Khoa/Trường hoặc thanh địa chỉ "${BDU_ADDRESS}" + website (${BDU_ADMISSIONS_URL} / ${BDU_WEBSITE_URL}), chừa trống đáy cho nút "Xem thêm" nếu là Story.
-5. "story_text": Text ngắn gọn (2–4 dòng) đọc trong 3 giây cho Facebook Story, kèm lời kêu gọi bấm nút "Xem thêm".
-6. "cta_suggestion": 1 dòng ngắn gọn gợi ý nút hành động và đường dẫn đích (ưu tiên cta_url, tiếp đến source_url, hoặc ${BDU_ADMISSIONS_URL} nếu liên quan tuyển sinh).`;
+3. "poster_brief": Brief thiết kế ngắn gọn (4–5 gạch đầu dòng, tối giản, ƯU TIÊN ẢNH THẬT SỰ KIỆN + nền trắng sạch, KHÔNG gợi ý vẽ hoạt hình AI): Header ("${BDU_LOGO_TAGLINE}"), Headline 2 dòng ngắn + bố cục ảnh thật, Footer ("${BDU_ADDRESS}", ${BDU_ADMISSIONS_URL} / ${BDU_WEBSITE_URL}).
+4. "story_text": 1–2 câu rất ngắn cho Facebook Story (không cần ghi "Xem thêm").
+5. "cta_suggestion": 1 dòng ngắn gợi ý nút hành động & link đích (ưu tiên cta_url, source_url, hoặc ${BDU_ADMISSIONS_URL}).`;
 
 interface GenerateRequestBody {
   method?: ContentMethod;
@@ -181,32 +177,33 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 1. Truy vấn tối đa 5 bài mẫu đang bật từ bảng style_samples trên Neon
+    // 1. Truy vấn song song tối đa 3 bài mẫu đang bật (cắt gọn ~800 ký tự/mẫu để giảm input token & tăng tốc)
     let styleSamples: StyleSampleRow[] = [];
     let facultyName: string | null = null;
 
     if (hasDatabaseUrl()) {
       try {
-        const sampleRows = await sql`
-          SELECT title, content, engagement_note
-          FROM style_samples
-          WHERE is_active = true
-          ORDER BY created_at DESC
-          LIMIT 5
-        `;
+        const [sampleRows, facRows] = await Promise.all([
+          sql`
+            SELECT title, content, engagement_note
+            FROM style_samples
+            WHERE is_active = true
+            ORDER BY created_at DESC
+            LIMIT 3
+          `,
+          facultyId
+            ? sql`SELECT name FROM faculties WHERE id::text = ${facultyId} LIMIT 1`
+            : Promise.resolve([]),
+        ]);
+
         styleSamples = (sampleRows as Record<string, unknown>[]).map((r) => ({
           title: String(r.title ?? ''),
-          content: String(r.content ?? ''),
+          content: String(r.content ?? '').slice(0, 800),
           engagement_note: r.engagement_note != null ? String(r.engagement_note) : null,
         }));
 
-        if (facultyId) {
-          const facRows = await sql`
-            SELECT name FROM faculties WHERE id::text = ${facultyId} LIMIT 1
-          `;
-          if (facRows.length > 0) {
-            facultyName = String((facRows[0] as Record<string, unknown>).name ?? '');
-          }
+        if (facRows.length > 0) {
+          facultyName = String((facRows[0] as Record<string, unknown>).name ?? '');
         }
       } catch (dbErr) {
         console.warn('[POST /api/ai/generate] Bỏ qua lỗi đọc style_samples/faculties:', dbErr);
@@ -241,7 +238,7 @@ ${sourceText || '(Chỉ có tiêu đề)'}
 --- reference_caption ---
 ${referenceCaption || '(Không có)'}
 
-Hãy rà soát câu từ, rút ý chính và trả về đúng JSON gồm: editorial_review, caption_options (3 option), caption_final, poster_brief, story_text, cta_suggestion.`;
+Hãy rà soát câu từ, rút ý chính và trả về đúng JSON gồm: editorial_review, caption_options (3 option), poster_brief, story_text, cta_suggestion.`;
 
     const envModel = process.env.GEMINI_MODEL?.trim();
     const candidateModels: string[] = envModel
@@ -267,6 +264,8 @@ Hãy rà soát câu từ, rút ý chính và trả về đúng JSON gồm: edito
             contents: userPrompt,
             config: {
               systemInstruction: BDU_SYSTEM_PROMPT,
+              temperature: 0.55,
+              thinkingConfig: { thinkingBudget: 0 },
               responseMimeType: 'application/json',
               responseSchema: {
                 type: Type.OBJECT,
@@ -293,7 +292,6 @@ Hãy rà soát câu từ, rút ý chính và trả về đúng JSON gồm: edito
                       required: ['id', 'label', 'description', 'content'],
                     },
                   },
-                  caption_final: { type: Type.STRING },
                   poster_brief: { type: Type.STRING },
                   story_text: { type: Type.STRING },
                   cta_suggestion: { type: Type.STRING },
@@ -301,7 +299,6 @@ Hãy rà soát câu từ, rút ý chính và trả về đúng JSON gồm: edito
                 required: [
                   'editorial_review',
                   'caption_options',
-                  'caption_final',
                   'poster_brief',
                   'story_text',
                   'cta_suggestion',
@@ -314,13 +311,32 @@ Hãy rà soát câu từ, rút ý chính và trả về đúng JSON gồm: edito
           lastError = err;
           const msg = err instanceof Error ? err.message : String(err);
 
+          // Nếu model không hỗ trợ thinkingBudget: 0, thử gọi lại ngay không truyền thinkingConfig
+          if (msg.includes('thinking') || msg.includes('INVALID_ARGUMENT')) {
+            try {
+              response = await ai.models.generateContent({
+                model: modelName,
+                contents: userPrompt,
+                config: {
+                  systemInstruction: BDU_SYSTEM_PROMPT,
+                  temperature: 0.55,
+                  responseMimeType: 'application/json',
+                },
+              });
+              break;
+            } catch (retryErr) {
+              lastError = retryErr;
+              break;
+            }
+          }
+
           if (isModelNotFoundError(msg)) {
             break;
           }
 
           if (isTransientOverloadError(msg)) {
             if (attempts < maxAttempts) {
-              await sleep(700);
+              await sleep(300);
               continue;
             }
             break;
