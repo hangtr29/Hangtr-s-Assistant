@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ClipboardCheck,
   Clock,
   Copy,
   Download,
@@ -60,8 +61,23 @@ import { usePersistedDraft } from '@/lib/use-persisted-draft';
 import { PipelineStepper } from './PipelineStepper';
 import { emitRemindersUpdated, ReminderModal } from './ReminderModal';
 
+interface CaptionOption {
+  id: 'standard' | 'concise' | 'engaging';
+  label: string;
+  description: string;
+  content: string;
+}
+
+interface EditorialReview {
+  key_points: string[];
+  wording_fixes: string[];
+  missing_checks: string[];
+}
+
 interface AiOutput {
   caption_final: string;
+  caption_options?: CaptionOption[];
+  editorial_review?: EditorialReview;
   poster_brief: string;
   story_text: string;
   cta_suggestion: string;
@@ -223,6 +239,8 @@ export function AiStudioClient() {
   const [advancedFieldsOpen, setAdvancedFieldsOpen] = useState(false);
   const [aiImagePanelOpen, setAiImagePanelOpen] = useState(false);
   const [extrasOpen, setExtrasOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(true);
+  const [selectedOptionId, setSelectedOptionId] = useState<string>('standard');
   const [activeExtraTab, setActiveExtraTab] = useState<ExtraTab>('poster');
   const [previewTab, setPreviewTab] = useState<PreviewTab>('post');
   const [expandPreviewCaption, setExpandPreviewCaption] = useState(false);
@@ -562,10 +580,13 @@ export function AiStudioClient() {
         return;
       }
 
+      const aiData = data as AiOutput;
       updateDraft({
-        output: data as AiOutput,
+        output: aiData,
         saveStatus: method === 'faculty' ? 'design' : 'editing',
       });
+      setSelectedOptionId(aiData.caption_options?.[0]?.id ?? 'standard');
+      setReviewOpen(true);
       setSourcePanelOpen(false);
     } catch {
       setErrorMsg('Lỗi kết nối tới máy chủ AI.');
@@ -1211,7 +1232,7 @@ export function AiStudioClient() {
             ) : null}
           </section>
 
-          {/* THẺ 2: Nội dung bài viết (Caption) + Brief Poster / Story / CTA */}
+          {/* THẺ 2: Nội dung bài viết (3 Option + Rà soát câu từ + Caption) */}
           <section className="rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] p-4 shadow-soft">
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-[#2D2328]">Nội dung bài viết (Caption)</h2>
@@ -1240,6 +1261,110 @@ export function AiStudioClient() {
                 </button>
               </div>
             </div>
+
+            {/* Góc Rà soát câu từ & Rút ý chính (thu gọn được) */}
+            {output?.editorial_review &&
+            (output.editorial_review.key_points.length > 0 ||
+              output.editorial_review.wording_fixes.length > 0 ||
+              output.editorial_review.missing_checks.length > 0) ? (
+              <div className="mb-3 overflow-hidden rounded-xl border border-[#F5C6D7] bg-[#FFF8FA]">
+                <button
+                  type="button"
+                  onClick={() => setReviewOpen((prev) => !prev)}
+                  className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-bold text-[#B83B6E] hover:bg-[#FCEAF0]/60"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <ClipboardCheck className="h-3.5 w-3.5 text-[#E87AA4]" />
+                    <span>
+                      Rà soát câu từ &amp; Rút ý chính (
+                      {output.editorial_review.wording_fixes.length} gợi ý sửa)
+                    </span>
+                  </span>
+                  {reviewOpen ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
+
+                {reviewOpen ? (
+                  <div className="space-y-2.5 border-t border-[#F5DDE5] px-3 py-2.5 text-xs">
+                    {output.editorial_review.key_points.length > 0 ? (
+                      <div>
+                        <p className="font-semibold text-[#2D2328]">Ý cốt lõi đã rút gọn:</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-[#7A636E]">
+                          {output.editorial_review.key_points.map((pt, i) => (
+                            <li key={i}>{pt}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+
+                    {output.editorial_review.wording_fixes.length > 0 ? (
+                      <div>
+                        <p className="font-semibold text-[#2D2328]">
+                          Câu từ / Lỗi hành chính đã chuẩn hóa:
+                        </p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-[#7A636E]">
+                          {output.editorial_review.wording_fixes.map((fix, i) => (
+                            <li key={i}>{fix}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+
+                    {output.editorial_review.missing_checks.length > 0 ? (
+                      <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+                        <span className="font-semibold">Cần kiểm tra thêm: </span>
+                        {output.editorial_review.missing_checks.join(' · ')}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Thanh chọn nhanh 3 Option Caption */}
+            {output?.caption_options && output.caption_options.length > 1 ? (
+              <div className="mb-3 space-y-1.5">
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                  {output.caption_options.map((opt, idx) => {
+                    const isSelected =
+                      selectedOptionId === opt.id ||
+                      (!selectedOptionId && idx === 0);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedOptionId(opt.id);
+                          updateDraft({
+                            output: { ...output, caption_final: opt.content },
+                          });
+                        }}
+                        className={`rounded-xl border px-3 py-2 text-left transition ${
+                          isSelected
+                            ? 'border-[#E87AA4] bg-[#FCEAF0] text-[#B83B6E] shadow-sm'
+                            : 'border-[#F5DDE5] bg-[#FFF8FA] text-[#2D2328] hover:border-[#E87AA4]/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-bold">
+                            {idx + 1}. {opt.label}
+                          </span>
+                          {isSelected ? <Check className="h-3.5 w-3.5 shrink-0" /> : null}
+                        </div>
+                        {opt.description ? (
+                          <p className="mt-0.5 line-clamp-1 text-[10px] text-[#7A636E]">
+                            {opt.description}
+                          </p>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
 
             <textarea
               rows={8}

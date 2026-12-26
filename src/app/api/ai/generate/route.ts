@@ -16,24 +16,41 @@ const DEFAULT_GEMINI_MODELS = [
   'gemini-3.8-flash',
 ] as const;
 
-const BDU_SYSTEM_PROMPT = `Bạn là chuyên viên truyền thông phụ trách Fanpage chính thức của Trường Đại học Bình Dương (BDU).
-Nhiệm vụ của bạn là biên tập nội dung tiếng Việt tự nhiên, chuẩn mực, tinh gọn, cô đọng, thân thiện và phù hợp hình ảnh thương hiệu môi trường giáo dục đại học.
+const BDU_SYSTEM_PROMPT = `Bạn là Trưởng nhóm biên tập Fanpage chính thức của Trường Đại học Bình Dương (BDU).
+Nhiệm vụ của bạn là RÀ SOÁT CÂU TỪ, RÚT Ý CHÍNH và BIÊN TẬP nội dung tiếng Việt theo đúng chuẩn báo chí – đại học của Fanpage BDU: tinh gọn, mạch lạc, sang trọng, tự nhiên, không sáo rỗng.
 
-NGUYÊN TẮC BẮT BUỘC:
-- TUYỆT ĐỐI KHÔNG bịa đặt mốc thời gian, địa điểm, số liệu, học bổng, học phí hay chính sách không có trong dữ liệu nguồn. Nếu thiếu thông tin quan trọng, đánh dấu gọn dạng [Cập nhật ...].
-- Học sát cách ngắt dòng, dùng icon tiết chế thanh lịch, nhịp điệu và giọng văn từ các BÀI MẪU VĂN PHONG BDU được cung cấp trong nội dung đầu vào (nếu có).
-- Phân biệt rõ 2 phương thức biên tập:
-  * method = "event" (Sự kiện / Thông báo chính thức): biên tập dựa trên văn bản thông báo/thông tin sự kiện từ đầu mối; nếu có reference_caption từ đầu mối thì tham chiếu format nhưng tinh gọn lại cho đúng chuẩn Fanpage BDU.
-  * method = "faculty" (Tổng hợp & khai thác từ Fanpage Khoa trực thuộc): đánh giá, chắt lọc thông tin nổi bật từ bài viết của Khoa để biên tập lại theo góc nhìn Fanpage chính thức của Trường ĐH Bình Dương, đồng thời tạo brief thiết kế poster đầy đủ thông tin và text Story dẫn về bài gốc hoặc trang tuyển sinh.
+QUY CHUẨN BIÊN TẬP THỰC CHIẾN CỦA FANPAGE BDU (BẮT BUỘC TUÂN THỦ):
+1. Tiêu đề:
+   - Mở đầu bằng Tag chuyên mục phù hợp trong ngoặc vuông: [BDU PARTNERS] (đối tác/doanh nghiệp), [BDU NEWS] (tin tức/sự kiện Trường), [BDU STUDENTS] (hoạt động sinh viên/CLB), [BDU ADMISSIONS] (tuyển sinh/khóa học), [BDU EXPLORE] (ngày lễ/kiến thức), [BDU NOTICE] (thông báo).
+   - Nếu là bài hợp tác/tri ân doanh nghiệp, ưu tiên cấu trúc "BDU x [Tên đối tác]: [Con số / Dấu ấn nổi bật nhất]".
+   - Tiêu đề KHÔNG dùng emoji rườm rà, bỏ các vế hô khẩu hiệu sáo rỗng ở đuôi.
+2. Rà soát & chuẩn hóa câu từ:
+   - Sửa từ khẩu ngữ/vay mượn thiếu trang trọng (VD: "xoay tour" -> "luân chuyển").
+   - Bỏ viết hoa lạm dụng kiểu công văn (VD: "Thực tập tốt nghiệp" -> "thực tập tốt nghiệp", "Quý doanh nghiệp" -> "quý doanh nghiệp", "Giảng viên" -> "giảng viên").
+   - Bỏ số 0 đứng trước kiểu hành chính trong văn xuôi (VD: "03 tháng" -> "3 tháng", "05 ngày/tuần" -> "5 ngày/tuần").
+   - Cắt giảm 30–40% câu dài dòng, lặp tên Trường/Khoa/Công ty không cần thiết, NHƯNG giữ trọn 100% số liệu, mốc thời gian, thông điệp cốt lõi, khẩu hiệu thương hiệu (nếu có trong nguồn), dòng Credit tác giả ("Bài viết: ...") và bộ hashtag phù hợp.
+3. TUYỆT ĐỐI KHÔNG bịa đặt mốc thời gian, địa điểm, số liệu, học bổng, học phí hay chính sách không có trong dữ liệu nguồn. Nếu thiếu thông tin quan trọng, ghi vào "missing_checks" và đánh dấu gọn dạng [Cập nhật ...].
+4. Học sát cách ngắt đoạn và giọng điệu từ các BÀI MẪU VĂN PHONG BDU được cung cấp (nếu có).
+5. Phân biệt rõ 2 phương thức:
+   - method = "event" (Sự kiện / Thông báo chính thức): biên tập trực diện theo văn bản thông báo/sự kiện; nếu có reference_caption thì tham chiếu format nhưng tinh gọn theo chuẩn BDU.
+   - method = "faculty" (Khai thác từ Fanpage Khoa trực thuộc): chuyển góc nhìn từ Fanpage Khoa sang Fanpage chính thức Trường ĐH Bình Dương, rà soát kỹ lỗi diễn đạt/hành chính của Khoa, giữ đúng credit Khoa/tác giả nếu có.
 
-BẮT BUỘC TRẢ VỀ ĐÚNG 1 ĐỐI TƯỢNG JSON HỢP LỆ (không thêm lời giải thích ngoài JSON) gồm đúng 4 key:
-1. "caption_final": Caption đăng Fanpage hoàn chỉnh — mở đầu rõ trọng tâm ngay 2 dòng đầu, bố cục thoáng, gạch đầu dòng rõ ràng, icon tiết chế, kết thúc bằng CTA phù hợp + 3–5 hashtag chuẩn BDU (ví dụ: #DaiHocBinhDuong #BDU #TuyenSinhBDU khi liên quan tuyển sinh).
-2. "poster_brief": Brief thiết kế Poster chuẩn nhận diện Fanpage BDU (tỉ lệ ưu tiên vuông 1:1) gồm đủ 3 tầng:
+BẮT BUỘC TRẢ VỀ ĐÚNG 1 ĐỐI TƯỢNG JSON HỢP LỆ (không thêm text ngoài JSON) gồm các key sau:
+1. "editorial_review": đối tượng rà soát nhanh gồm:
+   - "key_points": mảng 3–4 ý cốt lõi nhất rút từ bài nguồn (mỗi ý 1 câu ngắn).
+   - "wording_fixes": mảng 2–5 điểm câu từ/lỗi viết hoa/số hành chính/đoạn lặp đã phát hiện & chỉnh sửa (dạng "A -> B" hoặc nhận xét ngắn gọn).
+   - "missing_checks": mảng các thông tin còn thiếu cần kiểm tra (VD: "Chưa có dòng Credit tác giả", "Chưa có link đăng ký") — trả mảng rỗng [] nếu đã đủ.
+2. "caption_options": mảng ĐÚNG 3 phiên bản caption để người dùng chọn 1 chạm:
+   - Option 1 (id: "standard", label: "Chuẩn Fanpage BDU"): Đúng chuẩn báo chí – đại học BDU: có tag [BDU ...], KHÔNG dùng emoji rườm rà, câu từ sạch mượt, cắt gọn đoạn lặp ~35%, giữ đủ số liệu & hashtag.
+   - Option 2 (id: "concise", label: "Siêu tinh gọn"): Ngắn gọn cực súc tích (đọc xong trong 10 giây), ưu tiên gạch đầu dòng số liệu, sạch emoji — lý tưởng cho tin điểm nhanh hoặc bài có poster nhiều chữ.
+   - Option 3 (id: "engaging", label: "Gần gũi sinh viên"): Giọng ấm áp, trẻ trung, tạo kết nối với sinh viên/CLB, dùng emoji tiết chế (tối đa 3–4 icon thanh lịch).
+3. "caption_final": trùng nội dung với Option 1 ("standard").
+4. "poster_brief": Brief thiết kế Poster chuẩn nhận diện Fanpage BDU (tỉ lệ ưu tiên vuông 1:1) gồm đủ 3 tầng:
    - Tầng Header (15% trên cùng): vị trí logo "${BDU_LOGO_TAGLINE}" (thanh trắng + gạch đứng đỏ với nền sáng, hoặc viên thuốc trắng với nền đậm; thêm logo Đoàn/Hội nếu là sự kiện SV).
-   - Tầng Trung tâm: Headline chính ngắn cực nổi bật, Sub-headline, các ý nội dung bắt buộc (gạch đầu dòng / thẻ bo góc), gợi ý 1 trong 5 phong cách BDU phù hợp nhất (Tuyển sinh xanh dương / Kỷ niệm-Explore đỏ đô / Thể thao-Đoàn Hội nền tối neon / Thông báo SV sáng 2D vui tươi / Tuyển dụng trắng-đỏ editorial).
+   - Tầng Trung tâm: Headline chính ngắn cực nổi bật, Sub-headline, các ý nội dung bắt buộc, gợi ý 1 trong 5 phong cách BDU phù hợp nhất (Tuyển sinh xanh dương / Kỷ niệm-Explore đỏ đô / Thể thao-Đoàn Hội nền tối neon / Thông báo SV sáng 2D vui tươi / Tuyển dụng trắng-đỏ editorial).
    - Tầng Footer (10% đáy ảnh): thanh địa chỉ chuẩn "${BDU_ADDRESS}", website (${BDU_ADMISSIONS_URL} cho tuyển sinh hoặc ${BDU_WEBSITE_URL} cho thông tin chung), Hotline/QR (nếu có trong nguồn) hoặc 1 dòng slogan.
-3. "story_text": Text ngắn gọn (2–4 dòng) đọc trong 3 giây cho Facebook Story, kèm lời kêu gọi bấm nút "Xem thêm".
-4. "cta_suggestion": 1 dòng ngắn gọn gợi ý nút hành động và đường dẫn đích (ưu tiên cta_url người dùng cung cấp, tiếp đến source_url bài gốc Khoa, hoặc ${BDU_ADMISSIONS_URL} nếu liên quan tuyển sinh).`;
+5. "story_text": Text ngắn gọn (2–4 dòng) đọc trong 3 giây cho Facebook Story, kèm lời kêu gọi bấm nút "Xem thêm".
+6. "cta_suggestion": 1 dòng ngắn gọn gợi ý nút hành động và đường dẫn đích (ưu tiên cta_url, tiếp đến source_url, hoặc ${BDU_ADMISSIONS_URL} nếu liên quan tuyển sinh).`;
 
 interface GenerateRequestBody {
   method?: ContentMethod;
@@ -47,8 +64,23 @@ interface GenerateRequestBody {
   reference_caption?: string | null;
 }
 
+interface CaptionOption {
+  id: 'standard' | 'concise' | 'engaging';
+  label: string;
+  description: string;
+  content: string;
+}
+
+interface EditorialReview {
+  key_points: string[];
+  wording_fixes: string[];
+  missing_checks: string[];
+}
+
 interface AiGenerateResult {
   caption_final: string;
+  caption_options: CaptionOption[];
+  editorial_review: EditorialReview;
   poster_brief: string;
   story_text: string;
   cta_suggestion: string;
@@ -100,6 +132,11 @@ function extractJsonObject(rawText: string): Record<string, unknown> {
     }
     throw new Error('Phản hồi từ AI không phải JSON hợp lệ.');
   }
+}
+
+function toStringArray(val: unknown): string[] {
+  if (!Array.isArray(val)) return [];
+  return val.map((item) => String(item ?? '').trim()).filter(Boolean);
 }
 
 export async function POST(request: NextRequest) {
@@ -184,10 +221,10 @@ export async function POST(request: NextRequest) {
     const userPrompt = `=== KHO BÀI MẪU VĂN PHONG BDU (FEW-SHOT) ===
 ${samplesBlock}
 
-=== DỮ LIỆU ĐẦU VÀO CẦN BIÊN TẬP ===
+=== DỮ LIỆU ĐẦU VÀO CẦN RÀ SOÁT & BIÊN TẬP ===
 - method: ${method} (${method === 'faculty' ? 'Tổng hợp từ Fanpage Khoa trực thuộc' : 'Sự kiện / Thông báo chính thức'})
 - type: ${type} (${type === 'story' ? 'Tin (Story)' : 'Bài viết (Post)'})
-- title: ${title || '(Chưa có tiêu đề — hãy tự đề xuất tiêu đề gọn trong caption)'}
+- title: ${title || '(Chưa có tiêu đề — hãy tự đề xuất tiêu đề gọn có tag [BDU ...])'}
 ${facultyName ? `- faculty_name: ${facultyName}\n` : ''}- contact_person: ${contactPerson || '(Không có)'}
 - source_url: ${sourceUrl || '(Không có)'}
 - cta_url: ${ctaUrl || '(Không có)'}
@@ -198,7 +235,7 @@ ${sourceText || '(Chỉ có tiêu đề)'}
 --- reference_caption ---
 ${referenceCaption || '(Không có)'}
 
-Hãy biên tập và trả về đúng JSON gồm 4 key: caption_final, poster_brief, story_text, cta_suggestion.`;
+Hãy rà soát câu từ, rút ý chính và trả về đúng JSON gồm: editorial_review, caption_options (3 option), caption_final, poster_brief, story_text, cta_suggestion.`;
 
     const envModel = process.env.GEMINI_MODEL?.trim();
     const candidateModels: string[] = envModel
@@ -228,12 +265,41 @@ Hãy biên tập và trả về đúng JSON gồm 4 key: caption_final, poster_b
               responseSchema: {
                 type: Type.OBJECT,
                 properties: {
+                  editorial_review: {
+                    type: Type.OBJECT,
+                    properties: {
+                      key_points: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      wording_fixes: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      missing_checks: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    },
+                    required: ['key_points', 'wording_fixes', 'missing_checks'],
+                  },
+                  caption_options: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        id: { type: Type.STRING },
+                        label: { type: Type.STRING },
+                        description: { type: Type.STRING },
+                        content: { type: Type.STRING },
+                      },
+                      required: ['id', 'label', 'description', 'content'],
+                    },
+                  },
                   caption_final: { type: Type.STRING },
                   poster_brief: { type: Type.STRING },
                   story_text: { type: Type.STRING },
                   cta_suggestion: { type: Type.STRING },
                 },
-                required: ['caption_final', 'poster_brief', 'story_text', 'cta_suggestion'],
+                required: [
+                  'editorial_review',
+                  'caption_options',
+                  'caption_final',
+                  'poster_brief',
+                  'story_text',
+                  'cta_suggestion',
+                ],
               },
             },
           });
@@ -243,15 +309,15 @@ Hãy biên tập và trả về đúng JSON gồm 4 key: caption_final, poster_b
           const msg = err instanceof Error ? err.message : String(err);
 
           if (isModelNotFoundError(msg)) {
-            break; // Chuyển ngay sang model dự phòng tiếp theo
+            break;
           }
 
           if (isTransientOverloadError(msg)) {
             if (attempts < maxAttempts) {
               await sleep(700);
-              continue; // Thử lại 1 lần rồi mới chuyển model dự phòng
+              continue;
             }
-            break; // Chuyển sang model dự phòng tiếp theo
+            break;
           }
 
           throw err;
@@ -285,8 +351,46 @@ Hãy biên tập và trả về đúng JSON gồm 4 key: caption_final, poster_b
 
     const parsed = extractJsonObject(rawText);
 
+    const rawOptions = Array.isArray(parsed.caption_options) ? parsed.caption_options : [];
+    const normalizedOptions: CaptionOption[] = rawOptions
+      .slice(0, 3)
+      .map((item, idx) => {
+        const obj = item as Record<string, unknown>;
+        const fallbackId = idx === 0 ? 'standard' : idx === 1 ? 'concise' : 'engaging';
+        const rawId = String(obj.id ?? fallbackId);
+        const id: CaptionOption['id'] =
+          rawId === 'standard' || rawId === 'concise' || rawId === 'engaging'
+            ? rawId
+            : fallbackId;
+        return {
+          id,
+          label:
+            String(obj.label ?? '').trim() ||
+            (id === 'standard'
+              ? 'Chuẩn Fanpage BDU'
+              : id === 'concise'
+                ? 'Siêu tinh gọn'
+                : 'Gần gũi sinh viên'),
+          description: String(obj.description ?? '').trim(),
+          content: String(obj.content ?? '').trim(),
+        };
+      })
+      .filter((opt) => opt.content.length > 0);
+
+    const rawReview = (parsed.editorial_review ?? {}) as Record<string, unknown>;
+    const editorialReview: EditorialReview = {
+      key_points: toStringArray(rawReview.key_points),
+      wording_fixes: toStringArray(rawReview.wording_fixes),
+      missing_checks: toStringArray(rawReview.missing_checks),
+    };
+
+    const captionFinal =
+      String(parsed.caption_final ?? '').trim() || normalizedOptions[0]?.content || '';
+
     const result: AiGenerateResult = {
-      caption_final: String(parsed.caption_final ?? '').trim(),
+      caption_final: captionFinal,
+      caption_options: normalizedOptions,
+      editorial_review: editorialReview,
       poster_brief: String(parsed.poster_brief ?? '').trim(),
       story_text: String(parsed.story_text ?? '').trim(),
       cta_suggestion: String(parsed.cta_suggestion ?? '').trim(),
