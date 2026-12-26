@@ -9,6 +9,8 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   ExternalLink,
   Loader2,
@@ -88,6 +90,7 @@ export function FacultiesClient() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [createFormOpen, setCreateFormOpen] = useState(false);
 
   // Quick-extract form ("⚡ Khai thác tin mới") per faculty
   const [extractingId, setExtractingId] = useState<string | null>(null);
@@ -323,72 +326,106 @@ export function FacultiesClient() {
         </div>
       ) : null}
 
-      {/* Form thêm Khoa mới */}
-      <form
-        onSubmit={handleCreate}
-        className="space-y-3 rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] p-4 shadow-soft"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#2D2328]">Thêm Khoa / Đơn vị trực thuộc</h2>
-          {hasDraft ? (
+      {/* Form thêm Khoa mới (mặc định thu gọn dropdown, bấm để xổ xuống) */}
+      <div className="overflow-hidden rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] shadow-soft">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <button
+            type="button"
+            onClick={() => setCreateFormOpen((prev) => !prev)}
+            className="flex flex-1 items-center gap-2 text-left"
+          >
+            <Plus className="h-4 w-4 text-[#E87AA4]" />
+            <h2 className="text-sm font-bold text-[#2D2328]">Thêm Khoa / Đơn vị trực thuộc</h2>
+            {hasDraft && !createFormOpen ? (
+              <span className="rounded-full bg-[#FCEAF0] px-2 py-0.5 text-[10px] font-semibold text-[#B83B6E]">
+                Có nháp đang nhập
+              </span>
+            ) : null}
+          </button>
+
+          <div className="flex items-center gap-2">
+            {hasDraft && createFormOpen ? (
+              <button
+                type="button"
+                onClick={clearDraft}
+                className="inline-flex items-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1 text-xs font-semibold text-[#7A636E] hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>Xóa nháp</span>
+              </button>
+            ) : null}
             <button
               type="button"
-              onClick={clearDraft}
-              className="inline-flex items-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1 text-xs font-semibold text-[#7A636E] hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+              onClick={() => setCreateFormOpen((prev) => !prev)}
+              aria-expanded={createFormOpen}
+              className="inline-flex items-center gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1 text-xs font-semibold text-[#B83B6E] hover:bg-[#FCEAF0]"
             >
-              <RotateCcw className="h-3 w-3" />
-              <span>Xóa nháp</span>
+              <span>{createFormOpen ? 'Thu gọn' : 'Mở form'}</span>
+              {createFormOpen ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
             </button>
-          ) : null}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          <input
-            type="text"
-            required
-            value={draft.name}
-            onChange={(e) => updateDraft({ name: e.target.value })}
-            placeholder="Tên Khoa / Đơn vị (VD: Khoa Công nghệ thông tin)"
-            className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-sm text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none md:col-span-5"
-          />
-          <input
-            type="url"
-            value={draft.fanpage_url}
-            onChange={(e) => updateDraft({ fanpage_url: e.target.value })}
-            placeholder="Link Fanpage (https://facebook.com/...)"
-            className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none md:col-span-4"
-          />
-          <input
-            type="text"
-            value={draft.contact_name}
-            onChange={(e) => updateDraft({ contact_name: e.target.value })}
-            placeholder="Đầu mối phụ trách"
-            className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none md:col-span-3"
-          />
-          <input
-            type="text"
-            value={draft.contact_phone}
-            onChange={(e) => updateDraft({ contact_phone: e.target.value })}
-            placeholder="Số điện thoại / Zalo"
-            className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none md:col-span-4"
-          />
-          <input
-            type="text"
-            value={draft.notes}
-            onChange={(e) => updateDraft({ notes: e.target.value })}
-            placeholder="Ghi chú (VD: hay đăng tin tuyển sinh chiều thứ 3)"
-            className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none md:col-span-5"
-          />
-          <button
-            type="submit"
-            disabled={savingNew || !draft.name.trim()}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#E87AA4] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#D96592] disabled:opacity-50 md:col-span-3"
+        {createFormOpen ? (
+          <form
+            onSubmit={handleCreate}
+            className="grid grid-cols-1 gap-3 border-t border-[#F5DDE5] p-4 md:grid-cols-12"
           >
-            {savingNew ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-            <span>Thêm Fanpage Khoa</span>
-          </button>
-        </div>
-      </form>
+            <input
+              type="text"
+              required
+              value={draft.name}
+              onChange={(e) => updateDraft({ name: e.target.value })}
+              placeholder="Tên Khoa / Đơn vị (VD: Khoa Công nghệ thông tin)"
+              className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-sm text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none md:col-span-5"
+            />
+            <input
+              type="url"
+              value={draft.fanpage_url}
+              onChange={(e) => updateDraft({ fanpage_url: e.target.value })}
+              placeholder="Link Fanpage (https://facebook.com/...)"
+              className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none md:col-span-4"
+            />
+            <input
+              type="text"
+              value={draft.contact_name}
+              onChange={(e) => updateDraft({ contact_name: e.target.value })}
+              placeholder="Đầu mối phụ trách"
+              className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none md:col-span-3"
+            />
+            <input
+              type="text"
+              value={draft.contact_phone}
+              onChange={(e) => updateDraft({ contact_phone: e.target.value })}
+              placeholder="Số điện thoại / Zalo"
+              className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none md:col-span-4"
+            />
+            <input
+              type="text"
+              value={draft.notes}
+              onChange={(e) => updateDraft({ notes: e.target.value })}
+              placeholder="Ghi chú (VD: hay đăng tin tuyển sinh chiều thứ 3)"
+              className="rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3.5 py-2 text-xs text-[#2D2328] placeholder:text-[#A8929D] focus:border-[#E87AA4] focus:bg-white focus:outline-none md:col-span-5"
+            />
+            <button
+              type="submit"
+              disabled={savingNew || !draft.name.trim()}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#E87AA4] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#D96592] disabled:opacity-50 md:col-span-3"
+            >
+              {savingNew ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Plus className="h-3.5 w-3.5" />
+              )}
+              <span>Thêm Fanpage Khoa</span>
+            </button>
+          </form>
+        ) : null}
+      </div>
 
       {/* Danh sách Khoa */}
       <div className="rounded-2xl border border-[#F5DDE5] bg-[#FFFFFF] p-4 shadow-soft">
