@@ -1105,77 +1105,119 @@ export function BduStoryBuilder({
         ) : null}
       </div>
 
-      {/* Form chỉnh nhanh chữ trên Story */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <input
-          type="text"
-          value={headline1}
-          onChange={(e) => setHeadline1(e.target.value)}
-          placeholder="Tiêu đề dòng 1 (VD: Break the ice)"
-          className="rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-xs font-semibold text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
-        />
-        <input
-          type="text"
-          value={headline2}
-          onChange={(e) => setHeadline2(e.target.value)}
-          placeholder="Tiêu đề dòng 2 (VD: Speak up!)"
-          className="rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-xs font-semibold text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
-        />
-        <input
-          type="text"
-          value={subtitle}
-          onChange={(e) => setSubtitle(e.target.value)}
-          placeholder="Phụ đề (tự động xuống dòng trong vùng an toàn)"
-          className="rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none sm:col-span-2"
-        />
-        <input
-          type="text"
-          value={unitText}
-          onChange={(e) => setUnitText(e.target.value)}
-          placeholder="Đơn vị đáy ảnh (VD: Khoa Kinh tế – Trường Đại học Bình Dương)"
-          className="rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2.5 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
-        />
-        <div className="flex gap-1.5">
-          <div className="relative flex w-32 items-center rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] pr-1.5 focus-within:border-[#E87AA4] focus-within:bg-white">
-            <input
-              type="text"
-              value={dateText}
-              onChange={(e) => setDateText(e.target.value)}
-              placeholder="22/12/2026"
-              className="w-full min-w-0 bg-transparent px-2.5 py-1.5 text-xs font-semibold text-[#2D2328] focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={openDatePicker}
-              title="Chọn ngày từ lịch"
-              aria-label="Chọn ngày từ lịch"
-              className="shrink-0 rounded p-1 text-[#7A636E] hover:text-[#E87AA4]"
-            >
-              <Calendar className="h-3.5 w-3.5" />
-            </button>
-            <input
-              ref={datePickerRef}
-              type="date"
-              tabIndex={-1}
-              value={toIsoDate(dateText)}
-              onChange={(e) => {
-                if (e.target.value) setDateText(formatDateDDMMYYYY(e.target.value));
-              }}
-              className="pointer-events-none absolute right-0 bottom-0 h-0 w-0 opacity-0"
-            />
+      {/* Form chỉnh nhanh chữ trên Story — bố cục gọn, không bị cắt chữ */}
+      <div className="space-y-2.5">
+        <div className="space-y-1.5">
+          <label className="block text-[10px] font-semibold uppercase tracking-wide text-[#7A636E]">
+            Tiêu đề trên khung
+          </label>
+          <input
+            type="text"
+            value={headline1}
+            onChange={(e) => setHeadline1(e.target.value)}
+            placeholder="Dòng 1 (VD: Break the ice)"
+            className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-1.5 text-xs font-semibold text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
+          />
+          <input
+            type="text"
+            value={headline2}
+            onChange={(e) => setHeadline2(e.target.value)}
+            placeholder="Dòng 2 (VD: Speak up!)"
+            className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-1.5 text-xs font-semibold text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-[10px] font-semibold uppercase tracking-wide text-[#7A636E]">
+            Phụ đề
+          </label>
+          <textarea
+            rows={2}
+            value={subtitle}
+            onChange={(e) => setSubtitle(e.target.value)}
+            placeholder="Mô tả ngắn hiển thị dưới tiêu đề..."
+            className="w-full resize-none rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-1.5 text-xs leading-relaxed text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-[10px] font-semibold uppercase tracking-wide text-[#7A636E]">
+            Đơn vị đáy ảnh
+          </label>
+          <input
+            type="text"
+            value={unitText}
+            onChange={(e) => setUnitText(e.target.value)}
+            placeholder="VD: Khoa Kinh tế – Trường Đại học Bình Dương"
+            className="w-full rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] px-3 py-1.5 text-xs text-[#2D2328] focus:border-[#E87AA4] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <label className="block text-[10px] font-semibold uppercase tracking-wide text-[#7A636E]">
+              Ngày
+            </label>
+            <div className="relative flex items-center rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] pr-1.5 focus-within:border-[#E87AA4] focus-within:bg-white">
+              <input
+                type="text"
+                value={dateText}
+                onChange={(e) => setDateText(e.target.value)}
+                placeholder="22/12/2026"
+                className="w-full min-w-0 bg-transparent px-3 py-1.5 text-xs font-semibold text-[#2D2328] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={openDatePicker}
+                title="Chọn ngày từ lịch"
+                aria-label="Chọn ngày từ lịch"
+                className="shrink-0 rounded-lg p-1 text-[#7A636E] hover:text-[#E87AA4]"
+              >
+                <Calendar className="h-3.5 w-3.5" />
+              </button>
+              <input
+                ref={datePickerRef}
+                type="date"
+                tabIndex={-1}
+                value={toIsoDate(dateText)}
+                onChange={(e) => {
+                  if (e.target.value) setDateText(formatDateDDMMYYYY(e.target.value));
+                }}
+                className="pointer-events-none absolute right-0 bottom-0 h-0 w-0 opacity-0"
+              />
+            </div>
           </div>
-          <select
-            aria-label="Màu khung Story"
-            value={themeId}
-            onChange={(e) => setThemeId(e.target.value as StoryThemeId)}
-            className="min-w-0 flex-1 rounded-lg border border-[#F5DDE5] bg-[#FFF8FA] px-2 py-1.5 text-[11px] font-semibold text-[#2D2328]"
-          >
-            {Object.entries(STORY_THEMES).map(([id, t]) => (
-              <option key={id} value={id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+
+          <div className="space-y-1">
+            <label className="block text-[10px] font-semibold uppercase tracking-wide text-[#7A636E]">
+              Màu khung
+            </label>
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#F5DDE5] bg-[#FFF8FA] p-1">
+              {(
+                [
+                  { id: 'bdu_blue' as const, label: 'Xanh', dot: 'bg-[#2563EB]' },
+                  { id: 'bdu_red' as const, label: 'Đỏ', dot: 'bg-[#DC2626]' },
+                ] as const
+              ).map((opt) => {
+                const active = themeId === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setThemeId(opt.id)}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1 text-[11px] font-semibold transition ${
+                      active
+                        ? 'bg-[#E87AA4] text-white shadow-xs'
+                        : 'text-[#7A636E] hover:text-[#2D2328]'
+                    }`}
+                  >
+                    <span className={`h-2 w-2 rounded-full ${opt.dot}`} />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
 
